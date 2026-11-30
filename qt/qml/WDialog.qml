@@ -8,7 +8,10 @@ Dialog {
     property string acceptText: "确定"
     property string rejectText: "取消"
     property string acceptTone: "primary"
+    property string closeText: "关闭"
+    property string closeTone: "default"
     property bool acceptEnabled: true
+    signal closeClicked()
     padding: 24
     topPadding: 18
     bottomPadding: 18
@@ -85,8 +88,12 @@ Dialog {
             WButton {
                 objectName: "dialogClose"
                 visible: !!(dialog.standardButtons & Dialog.Close)
-                text: "关闭"
-                onClicked: dialog.close()
+                text: dialog.closeText
+                tone: dialog.closeTone
+                onClicked: {
+                    dialog.closeClicked()
+                    dialog.close()
+                }
             }
         }
     }

@@ -22,6 +22,9 @@ class Backend : public QObject {
   Q_PROPERTY(QString defaultSessionsDir READ defaultSessionsDir CONSTANT)
   Q_PROPERTY(QVariantMap status READ status NOTIFY statusChanged)
   Q_PROPERTY(bool sampling READ sampling NOTIFY statusChanged)
+  // Mode of the current (or most recent) sampling task. Set synchronously when
+  // sampling starts so the UI never has to guess while the process lookup runs.
+  Q_PROPERTY(bool recording READ recording NOTIFY statusChanged)
   Q_PROPERTY(bool snapshotting READ snapshotting NOTIFY snapshottingChanged)
   Q_PROPERTY(bool discovering READ discovering NOTIFY discoveringChanged)
   Q_PROPERTY(bool loadingApps READ loadingApps NOTIFY loadingAppsChanged)
@@ -44,6 +47,7 @@ public:
   bool totalIncludesSwap() const { return mTotalIncludesSwap; }
   QVariantMap status() const { return mStatus.toVariantMap(); }
   bool sampling() const { return mActive; }
+  bool recording() const { return mPersist; }
   bool snapshotting() const { return mSnapshotting; }
   bool discovering() const { return mDiscovering; }
   bool loadingApps() const { return mLoadingApps; }
@@ -53,6 +57,7 @@ public:
   Q_INVOKABLE void initialize();
   Q_INVOKABLE bool toolPathExists(const QString &path) const;
   Q_INVOKABLE void requestQuit();
+  Q_INVOKABLE void requestQuitSaving();
   Q_INVOKABLE void requestInteractiveQuit() { emit quitRequested(); }
   Q_INVOKABLE void cancelSnapshot();
   Q_INVOKABLE void prepareWindow(QObject *window);
@@ -72,6 +77,7 @@ public:
                                  const QString &bundle, const QString &label,
                                  bool persist, const QString &taskName);
   Q_INVOKABLE void stopSampling();
+  Q_INVOKABLE void stopSamplingAndSave();
   Q_INVOKABLE void takeSnapshot(const QString &bundle, const QString &label,
                                 const QString &taskName,
                                 const QVariantMap &options);
@@ -121,6 +127,8 @@ private:
            QThreadPool *pool = nullptr);
   void state(const QString &value, const QString &message = {},
              bool autoStopped = false);
+  void shutdown(bool save);
+  void requestStop(bool save);
   void collect();
   void finish(bool automatic = false);
   void saveSettings();
@@ -164,6 +172,7 @@ private:
        mStopping = false;
   bool mPersist = false, mSnapshotting = false, mDiscovering = false,
        mLoadingApps = false;
+  bool mSaveWatch = false;
   bool mDiscoveryInFlight = false;
   bool mQuitting = false;
 };

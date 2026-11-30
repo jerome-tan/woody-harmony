@@ -378,8 +378,8 @@ Item {
                                 WText {
                                     width: parent.width
                                     text: cell.display
-                                    font.pixelSize: 14
-                                    font.weight: rowItem.modelData.fixed || cell.modelData.bold ? Font.DemiBold : Font.Normal
+                                    font.pixelSize: cell.modelData.valuePixelSize || 14
+                                    font.weight: cell.modelData.valueWeight || (rowItem.modelData.fixed || cell.modelData.bold ? Font.DemiBold : Font.Normal)
                                     color: cell.modelData.color ? cell.modelData.color(cell.raw, rowItem.modelData) : cell.modelData.link ? T.accent : T.text
                                     horizontalAlignment: cell.modelData.align === "right" ? Text.AlignRight : Text.AlignLeft
                                     HoverHandler {
@@ -394,7 +394,8 @@ Item {
                                     width: parent.width
                                     text: cell.modelData.secondary ? cell.modelData.secondary(cell.raw, rowItem.modelData) : ""
                                     color: cell.modelData.secondaryColor ? cell.modelData.secondaryColor(cell.raw, rowItem.modelData) : T.muted
-                                    font.pixelSize: 12
+                                    font.pixelSize: cell.modelData.secondaryPixelSize || 12
+                                    font.weight: cell.modelData.secondaryWeight || Font.Normal
                                     horizontalAlignment: cell.modelData.align === "right" ? Text.AlignRight : Text.AlignLeft
                                 }
                             }
@@ -412,8 +413,9 @@ Item {
                                     text: cell.display
                                     width: Math.min(implicitWidth, Math.max(0, cell.width - 24 - inlineDelta.width - inlineValues.spacing))
                                     height: 22
-                                    font.pixelSize: 14
-                                    font.weight: rowItem.modelData.fixed || cell.modelData.bold ? Font.DemiBold : Font.Normal
+                                    font.pixelSize: cell.modelData.valuePixelSize || 14
+                                    font.weight: cell.modelData.valueWeight || (rowItem.modelData.fixed || cell.modelData.bold ? Font.DemiBold : Font.Normal)
+                                    elide: Text.ElideRight
                                     color: cell.modelData.color ? cell.modelData.color(cell.raw, rowItem.modelData) : T.text
                                 }
                                 WText {
@@ -422,7 +424,9 @@ Item {
                                     text: inlineValues.delta
                                     width: Math.min(implicitWidth, Math.max(0, cell.width - 24))
                                     height: 22
-                                    font.pixelSize: 12
+                                    font.pixelSize: cell.modelData.secondaryPixelSize || 12
+                                    font.weight: cell.modelData.secondaryWeight || Font.Normal
+                                    elide: Text.ElideRight
                                     color: cell.modelData.secondaryColor ? cell.modelData.secondaryColor(cell.raw, rowItem.modelData) : T.muted
                                 }
                                 HoverHandler { id: inlineHover }

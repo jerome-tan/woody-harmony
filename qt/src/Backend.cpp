@@ -8,6 +8,7 @@
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QEvent>
@@ -153,14 +154,22 @@ bool Backend::toolPathExists(const QString &path) const {
   return file.isFile() && file.isExecutable();
 }
 
-void Backend::requestQuit() {
+void Backend::requestQuit() { shutdown(false); }
+
+void Backend::requestQuitSaving() { shutdown(true); }
+
+void Backend::shutdown(bool save) {
   mQuitting = true;
   cancelAppStatusQuery();
   mDeviceRetryActive = false;
   mDeviceRetryTimer.stop();
   mDeviceMonitor.stop();
-  if (mActive)
-    stopSampling();
+  if (mActive) {
+    if (save)
+      requestStop(true);
+    else
+      stopSampling();
+  }
   if (!mActive && !mSnapshotting)
     emit quitReady();
 }
@@ -694,6 +703,7 @@ void Backend::startSampling(const QVariantMap &configuration,
   mBundle = bundle;
   mLabel = label;
   mPersist = persist;
+  mSaveWatch = false;
   mPid = 0;
   mFailures = 0;
   mActive = mStarting = true;
@@ -856,14 +866,24 @@ void Backend::collect() {
       });
 }
 
-void Backend::stopSampling() {
+void Backend::stopSampling() { requestStop(false); }
+
+void Backend::stopSamplingAndSave() { requestStop(true); }
+
+void Backend::requestStop(bool save) {
   if (!mActive || mStopping)
     return;
+  // Monitoring keeps samples only in memory; recording already persists.
+  mSaveWatch = save && !mPersist &&
+               mLive->stats().value("validCount").toInt() > 0;
   mStopping = true;
   mTimer.stop();
   if (mCancel)
     mCancel->store(true);
-  state("stopping", mPersist ? QStringLiteral("正在结束录制…") : QStringLiteral("正在结束监测…"));
+  state("stopping",
+        mPersist ? QStringLiteral("正在结束录制…")
+                 : mSaveWatch ? QStringLiteral("正在保存监测报告…")
+                              : QStringLiteral("正在结束监测…"));
   if (!mCollecting && !mStarting)
     finish();
 }
@@ -877,23 +897,71 @@ void Backend::finish(bool automatic) {
   meta["sampleCount"] = mLive->count();
   if (mDisconnectedAt)
     meta["stopReason"] = "device-disconnected";
+  // Monitoring sessions normally stay in memory. When the user chooses to
+  // keep one, promote it to a regular trend report after the in-flight sample
+  // has landed, then write the whole session like a recording.
+  const bool saveWatch = mSaveWatch && !mPersist && mLive->count() > 0;
+  mSaveWatch = false;
+  if (saveWatch) {
+    const auto directory = uniqueDirectory(root(), mBundle, false);
+    meta["id"] = QFileInfo(directory).fileName();
+    meta["sessionDir"] = directory;
+    if (meta["taskName"].toString().trimmed().isEmpty())
+      meta["taskName"] = QStringLiteral("监测-") +
+                         QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss");
+    mDirectory = directory;
+  }
   mLive->metadata = meta;
   emit mLive->changed();
   const auto directory = mDirectory;
   const auto persist = mPersist;
+  const auto samples = saveWatch ? mLive->samples : QList<QJsonObject>{};
   run(
-      [meta, directory, persist] {
-        if (persist && !directory.isEmpty()) {
+      [meta, samples, directory, persist, saveWatch] {
+        if ((!persist && !saveWatch) || directory.isEmpty())
+          return QJsonValue();
+        if (!saveWatch) {
           QJsonObject update{{"endedAt", meta["endedAt"]},
                              {"sampleCount", meta["sampleCount"]}};
           if (meta.contains("stopReason"))
             update["stopReason"] = meta["stopReason"];
           ReportStore::updateMetadata(directory, update);
+          return QJsonValue();
+        }
+        try {
+          if (!QDir().mkpath(directory))
+            throw std::runtime_error(
+                QStringLiteral("无法创建报告目录：%1").arg(directory).toStdString());
+          QFile file(QDir(directory).filePath("samples.jsonl"));
+          if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+            throw std::runtime_error(
+                QStringLiteral("保存监测报告失败：%1")
+                    .arg(file.errorString())
+                    .toStdString());
+          for (const auto &sample : samples) {
+            const auto line =
+                QJsonDocument(sample).toJson(QJsonDocument::Compact) + '\n';
+            if (file.write(line) != line.size())
+              throw std::runtime_error(
+                  QStringLiteral("保存监测报告失败：%1")
+                      .arg(file.errorString())
+                      .toStdString());
+          }
+          if (!file.flush())
+            throw std::runtime_error(
+                QStringLiteral("保存监测报告失败：%1")
+                    .arg(file.errorString())
+                    .toStdString());
+          file.close();
+          ReportStore::writeObject(QDir(directory).filePath("meta.json"), meta);
+        } catch (...) {
+          QDir(directory).removeRecursively();
+          throw;
         }
         return QJsonValue();
       },
-      [this, directory, persist, automatic](const QJsonValue &,
-                                            const QString &problem) {
+      [this, directory, persist, automatic, saveWatch](const QJsonValue &,
+                                                       const QString &problem) {
         mActive = mStopping = false;
         state(problem.isEmpty() ? "idle" : "error", problem, automatic);
         if (!problem.isEmpty())
@@ -904,7 +972,10 @@ void Backend::finish(bool automatic) {
           emit notification(QStringLiteral("设备连接已中断，录制已结束，已有数据已保存。重连后需手动开始录制。"));
         refreshRecords();
         emit samplingFinished(persist, directory, automatic);
-        if (!mQuitting && persist && !directory.isEmpty())
+        // A saved monitoring session still opens its report, but the main
+        // window stays on the monitoring page.
+        if (!mQuitting && (persist || saveWatch) && !directory.isEmpty() &&
+            problem.isEmpty())
           openReport(directory);
       });
 }

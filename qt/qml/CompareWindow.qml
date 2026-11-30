@@ -21,7 +21,7 @@ WindowBase {
     property int tab: 1
     property string metric: "Total"
     property string alignment: "peak"
-    property real tipAlpha: .8
+    property real tipAlpha: .9
     property var hiddenReports: []
     readonly property bool includeSwap: backend.totalIncludesSwap
     property real split: Math.max(25, Math.min(75, Number(backend.uiPreference("compare.chartWidth.v4", 42))))
@@ -58,7 +58,12 @@ WindowBase {
                 format: F.categoryName,
                 width: 130,
                 bold: true,
-                locked: true
+                locked: true,
+                // Keep the fixed category color visible next to its name so
+                // the multi-line trend charts stay readable.
+                swatch: function (v) {
+                    return backend.colorOf(v);
+                }
             }
         ];
         activeReports.forEach(function (r) {
@@ -74,6 +79,10 @@ WindowBase {
                     return v === null ? "—" : F.memoryMb(v);
                 },
                 secondaryInline: true,
+                valuePixelSize: 16,
+                valueWeight: Font.DemiBold,
+                secondaryPixelSize: 15,
+                secondaryWeight: Font.DemiBold,
                 secondary: function (v, row) {
                     return i === baselineIndex ? "" : row["d" + i] === null ? "(—)" : "(" + F.deltaMb(row["d" + i]) + ")";
                 },

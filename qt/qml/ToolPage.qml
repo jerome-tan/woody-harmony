@@ -20,7 +20,7 @@ Item {
             font.weight: Font.DemiBold
         }
         WText {
-            text: root.kind === "watch" ? "即时观察内存，不保存报告。" : root.kind === "snap" ? "记录当前时刻的内存构成。" : "按间隔记录，结束后生成报告。"
+            text: root.kind === "watch" ? "即时观察内存，需要时可保存为报告。" : root.kind === "snap" ? "记录当前时刻的内存构成。" : "按间隔记录，结束后生成报告。"
             color: T.muted
             font.pixelSize: 12
         }
@@ -191,9 +191,13 @@ Item {
                     }
                 }
                 WText {
-                    visible: backend.sampling
+                    objectName: "captureTaskWarning"
+                    // A task is only "already running" after its start request
+                    // has finished locating the process; until then the user is
+                    // still on the page that is starting it.
+                    visible: backend.sampling && backend.status.state !== "starting"
                     text: "已有采集任务进行中，请先结束当前任务。"
-                    color: T.positive
+                    color: T.error
                     font.pixelSize: 12
                 }
             }

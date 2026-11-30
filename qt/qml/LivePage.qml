@@ -39,6 +39,30 @@ ColumnLayout {
             }
         }
         WButton {
+            id: saveMonitoringButton
+            objectName: "saveMonitoringButton"
+            visible: root.watch && root.stats.validCount > 0
+            text: "保存并结束"
+            hint: "保存本次监测为报告并结束监测"
+            enabled: backend.status.state !== "stopping"
+            contentItem: RowLayout {
+                spacing: 8
+                Rectangle {
+                    Layout.preferredWidth: 14
+                    Layout.preferredHeight: 14
+                    Layout.alignment: Qt.AlignVCenter
+                    color: T.successText
+                    opacity: saveMonitoringButton.enabled ? 1 : .4
+                }
+                WText {
+                    text: saveMonitoringButton.text
+                    font: saveMonitoringButton.font
+                    color: saveMonitoringButton.enabled ? T.text : T.disabled
+                }
+            }
+            onClicked: backend.stopSamplingAndSave()
+        }
+        WButton {
             id: stopButton
             objectName: "stopButton"
             text: root.waiting ? "结束等待" : root.watch ? "结束监测" : "结束录制"
@@ -100,16 +124,17 @@ ColumnLayout {
                 value: root.waiting ? "—" : F.bytes(root.stats.last)
             },
             {
-                label: "Private Dirty",
-                value: root.waiting ? "—" : F.bytes(root.stats.privateDirty)
+                label: backend.totalIncludesSwap ? "峰值 PSS（含 Swap）" : "峰值驻留 PSS",
+                value: root.stats.validCount ? F.bytes(root.stats.peak) : "—"
             },
             {
-                label: "采样点",
-                value: String(root.stats.validCount || 0)
+                label: backend.totalIncludesSwap ? "最低 PSS（含 Swap）" : "最低驻留 PSS",
+                value: root.stats.validCount ? F.bytes(root.stats.min) : "—"
             },
             {
-                label: "有效时长",
-                value: root.stats.validCount ? F.duration(root.stats.validDurationMs) : "—"
+                label: "增长量",
+                value: root.stats.validCount ? F.delta(root.stats.growth) : "—",
+                memoryDelta: root.stats.validCount ? root.stats.growth : null
             }
         ]
     }

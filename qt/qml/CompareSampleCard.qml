@@ -14,7 +14,7 @@ WCard {
     property bool isBaseline: false
     readonly property color reportColor: backend.comparisonColor(card.ordinal)
     signal baselineRequested()
-    property real tooltipAlpha: .8
+    property real tooltipAlpha: .9
     property alias chartItem: chart
     signal pointPicked(int index)
     signal visibilityToggled()

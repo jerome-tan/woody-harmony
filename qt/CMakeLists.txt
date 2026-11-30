@@ -33,15 +33,20 @@ if(BUILD_TESTING)
         src/ComparisonImageExporter.cpp src/ComparisonImageExporter.h
         src/MemoryPlot.cpp src/MemoryPlot.h)
     target_link_libraries(woody_image_test PRIVATE woody_core Qt6::Test Qt6::Quick)
+    qt_add_executable(woody_plot_test tests/MemoryPlotTest.cpp
+        src/MemoryPlot.cpp src/MemoryPlot.h)
+    target_link_libraries(woody_plot_test PRIVATE woody_core Qt6::Test Qt6::Quick)
     if(WIN32)
         target_compile_options(woody_image_test PRIVATE /utf-8)
         # qt_standard_project_setup defaults to GUI executables on Windows.
         # CTest needs console test runners to capture QTest failure diagnostics.
         set_target_properties(woody_core_test woody_backend_test woody_image_test
-            PROPERTIES WIN32_EXECUTABLE FALSE)
+            woody_plot_test PROPERTIES WIN32_EXECUTABLE FALSE)
     endif()
     add_test(NAME woody_image COMMAND woody_image_test)
     set_tests_properties(woody_image PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    add_test(NAME woody_plot COMMAND woody_plot_test)
+    set_tests_properties(woody_plot PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     if(APPLE OR WIN32)
         qt_add_executable(woody_device_monitor_test tests/DeviceMonitorTest.cpp)
         target_link_libraries(woody_device_monitor_test PRIVATE woody_core Qt6::Test)

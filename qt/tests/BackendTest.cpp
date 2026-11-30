@@ -52,14 +52,14 @@ private:
     }
     return {};
   }
-  void start(bool persist) {
+  void start(bool persist, const QString &taskName = "测试任务") {
     backend->startSampling({{"intervalMs", 200},
                             {"maxDurationMs", 0},
                             {"showAshmem", true},
                             {"showDmabuf", true},
                             {"showGpumem", true}},
                            "com.example.woodyqa", "Woody QA", persist,
-                           "测试任务");
+                           taskName);
   }
   // A fake-hdc process can fail transiently on a loaded CI runner. The product
   // intentionally waits for an explicit refresh after a discovery failure, so
@@ -549,6 +549,73 @@ private slots:
     backend->stopSampling();
     QTRY_VERIFY_WITH_TIMEOUT(!backend->sampling(), 15000);
     QVERIFY(!QFileInfo::exists(reports));
+  }
+  void watchCanSaveReportOnStop() {
+    start(false, {});
+    QTRY_VERIFY_WITH_TIMEOUT(backend->live()->count() >= 2, 15000);
+    QSignalSpy finished(backend.get(), &Backend::samplingFinished);
+    QSignalSpy opened(backend.get(), &Backend::reportOpened);
+    backend->stopSamplingAndSave();
+    QTRY_VERIFY_WITH_TIMEOUT(!backend->sampling(), 15000);
+    QTRY_COMPARE(finished.size(), 1);
+    // The saved session is still a monitoring run: the main window returns to
+    // the monitoring page while the report opens in its own window.
+    QCOMPARE(finished.first()[0].toBool(), false);
+    const auto session = finished.first()[1].toString();
+    QVERIFY(!session.isEmpty());
+    QTRY_COMPARE(opened.size(), 1);
+    QVERIFY(QFileInfo::exists(session + "/meta.json"));
+    QVERIFY(QFileInfo::exists(session + "/samples.jsonl"));
+    const auto loaded = ReportStore::load(session);
+    const auto meta = loaded["meta"].toObject();
+    QVERIFY(meta["taskName"].toString().startsWith(QStringLiteral("监测-")));
+    QCOMPARE(meta["config"].toObject()["maxDurationMs"].toInt(), 0);
+    QVERIFY(meta["endedAt"].toDouble() >= meta["startedAt"].toDouble());
+    QVERIFY(meta["sampleCount"].toInt() >= 2);
+    QCOMPARE(loaded["samples"].toArray().size(),
+             meta["sampleCount"].toInt());
+    // Monitoring never captured hidumper text, so the promoted report has no
+    // raw dump directory.
+    QVERIFY(!QDir(session + "/raw").exists());
+    QCOMPARE(ReportStore::list(reports).size(), 1);
+    backend->deleteReports({session});
+    QTRY_VERIFY(!QFileInfo::exists(session));
+  }
+  void watchSavesReportWhenQuitting() {
+    start(false, {});
+    QTRY_VERIFY_WITH_TIMEOUT(backend->live()->count() >= 2, 15000);
+    QSignalSpy finished(backend.get(), &Backend::samplingFinished);
+    QSignalSpy opened(backend.get(), &Backend::reportOpened);
+    QSignalSpy quit(backend.get(), &Backend::quitReady);
+    backend->requestQuitSaving();
+    QTRY_COMPARE_WITH_TIMEOUT(quit.size(), 1, 15000);
+    QVERIFY(!backend->sampling());
+    QTRY_COMPARE(finished.size(), 1);
+    QCOMPARE(finished.first()[0].toBool(), false);
+    // Quitting must not flash a report window on the way out.
+    QCOMPARE(opened.size(), 0);
+    const auto session = finished.first()[1].toString();
+    QVERIFY(!session.isEmpty());
+    const auto loaded = ReportStore::load(session);
+    const auto meta = loaded["meta"].toObject();
+    QVERIFY(meta["taskName"].toString().startsWith(QStringLiteral("监测-")));
+    QVERIFY(meta["sampleCount"].toInt() >= 2);
+    QCOMPARE(loaded["samples"].toArray().size(),
+             meta["sampleCount"].toInt());
+    QCOMPARE(ReportStore::list(reports).size(), 1);
+  }
+  void watchDiscardsWhenQuittingDirectly() {
+    start(false, {});
+    QTRY_VERIFY_WITH_TIMEOUT(backend->live()->count() >= 2, 15000);
+    QSignalSpy finished(backend.get(), &Backend::samplingFinished);
+    QSignalSpy quit(backend.get(), &Backend::quitReady);
+    backend->requestQuit();
+    QTRY_COMPARE_WITH_TIMEOUT(quit.size(), 1, 15000);
+    QVERIFY(!backend->sampling());
+    QTRY_COMPARE(finished.size(), 1);
+    QCOMPARE(finished.first()[0].toBool(), false);
+    QVERIFY(finished.first()[1].toString().isEmpty());
+    QVERIFY(ReportStore::list(reports).isEmpty());
   }
   void zeroSamplesRestartRenameAndDeleteGuard() {
     state({{"pid", 0}});

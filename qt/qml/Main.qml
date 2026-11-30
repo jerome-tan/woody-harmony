@@ -18,13 +18,12 @@ WindowBase {
     caption: "Woody"
     captionNote: backend.target ? F.device(backend.deviceInfo, backend.target) : "未连接设备"
     property string page: "watch"
-    property bool watching: false
     property bool quitting: false
     property var childWindows: []
     function go(next) {
         if (next === "home" || next === "tools")
             next = "watch";
-        if (backend.sampling && next === (watching ? "watch" : "peak"))
+        if (backend.sampling && next === (backend.recording ? "peak" : "watch"))
             next = "live";
         page = next;
         if (next === "reports")
@@ -63,21 +62,24 @@ WindowBase {
         parent: Overlay.overlay
         anchors.centerIn: parent
         width: 480
-        title: backend.snapshotting ? "采集尚未结束" : appWindow.watching ? "监测尚未结束" : "录制尚未结束"
-        standardButtons: Dialog.Ok | Dialog.Cancel
-        acceptText: backend.snapshotting ? "取消采集并退出" : appWindow.watching ? "结束监测并退出" : "结束录制并退出"
-        rejectText: backend.snapshotting ? "继续采集" : appWindow.watching ? "继续监测" : "继续录制"
+        title: backend.snapshotting ? "采集尚未结束" : backend.recording ? "录制尚未结束" : "监测尚未结束"
+        standardButtons: backend.snapshotting || backend.recording ? Dialog.Ok | Dialog.Cancel : Dialog.Ok | Dialog.Cancel | Dialog.Close
+        acceptText: backend.snapshotting ? "取消采集并退出" : backend.recording ? "结束录制并退出" : "保存并退出"
+        rejectText: backend.snapshotting ? "继续采集" : backend.recording ? "继续录制" : "取消"
+        closeText: "直接退出"
+        closeTone: "danger"
         WText {
             width: parent.width
             wrapMode: Text.Wrap
             elide: Text.ElideNone
-            text: backend.snapshotting ? "取消当前快照采集后退出。" : appWindow.watching ? "内存监测的数据不会保存为报告。" : "结束录制并保存报告后再退出。"
+            text: backend.snapshotting ? "取消当前快照采集后退出。" : backend.recording ? "结束录制并保存报告后再退出。" : "保存本次监测数据为报告后退出；直接退出将丢弃本次数据。"
         }
         onAccepted: {
             if (backend.snapshotting)
                 backend.cancelSnapshot();
-            backend.requestQuit();
+            backend.requestQuitSaving();
         }
+        onCloseClicked: backend.requestQuit()
     }
     onClosing: function (close) {
         if (quitting) {
@@ -139,18 +141,45 @@ WindowBase {
                     text: modelData.label
                     iconName: modelData.icon
                     textAlignment: Text.AlignLeft
-                    readonly property bool selected: appWindow.page === modelData.key || (appWindow.page === "live" && modelData.key === (appWindow.watching ? "watch" : "peak"))
+                    readonly property bool selected: appWindow.page === modelData.key || (appWindow.page === "live" && modelData.key === (backend.recording ? "peak" : "watch"))
                     tone: selected ? "selected" : "quiet"
                     onClicked: appWindow.go(modelData.key)
-                    Rectangle {
+                    Item {
+                        id: captureIndicator
+                        objectName: "activeIndicator-" + modelData.key
+                        readonly property bool active: backend.sampling && modelData.key === (backend.recording ? "peak" : "watch")
                         anchors.right: parent.right
-                        anchors.rightMargin: 6
+                        anchors.rightMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 5
-                        height: 5
-                        radius: 3
-                        color: T.accent
-                        visible: backend.sampling && modelData.key === (appWindow.watching ? "watch" : "peak")
+                        width: 16
+                        height: 16
+                        visible: active
+                        Rectangle {
+                            id: capturePulse
+                            anchors.centerIn: parent
+                            width: 10
+                            height: 10
+                            radius: 5
+                            color: T.accent
+                            opacity: 0
+                            SequentialAnimation {
+                                running: captureIndicator.active
+                                loops: Animation.Infinite
+                                ParallelAnimation {
+                                    NumberAnimation { target: capturePulse; property: "scale"; from: 1; to: 1.9; duration: 1500; easing.type: Easing.OutCubic }
+                                    NumberAnimation { target: capturePulse; property: "opacity"; from: .45; to: 0; duration: 1500; easing.type: Easing.OutCubic }
+                                }
+                                PropertyAction { target: capturePulse; property: "scale"; value: 1 }
+                                PropertyAction { target: capturePulse; property: "opacity"; value: 0 }
+                            }
+                        }
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 9
+                            height: 9
+                            radius: 4.5
+                            color: T.accent
+                        }
                     }
                     Rectangle {
                         x: 12
@@ -231,7 +260,7 @@ WindowBase {
             active: appWindow.page === "live"
             sourceComponent: Component {
                 LivePage {
-                    watch: appWindow.watching
+                    watch: !backend.recording
                 }
             }
         }
@@ -287,8 +316,7 @@ WindowBase {
         function onCompareOpened(reports) {
             appWindow.openCompareObjects(reports);
         }
-        function onSamplingStarted(persist) {
-            appWindow.watching = !persist;
+        function onSamplingStarted() {
             appWindow.go("live");
         }
         function onSamplingFinished(persist, directory, automatic) {

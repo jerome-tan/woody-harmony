@@ -221,29 +221,32 @@ int Report::peakIndex(const QString &metric) const {
 QVariantMap Report::stats() const {
   if (mStatsValid)
     return mStats;
-  double sum = 0, peak = 0, first = 0, last = 0, validDuration = 0;
+  double sum = 0, peak = 0, minimum = 0, first = 0, last = 0, validDuration = 0;
   int validCount = 0;
-  QJsonObject previous, latest;
+  QJsonObject previous;
   for (const auto &sample : samples) {
     if (isMeasurement(sample)) {
       const auto v = valueFor(sample, "Total");
-      if (!validCount) first = v;
+      if (!validCount) {
+        first = v;
+        minimum = v;
+      }
       last = v;
       sum += v;
       peak = std::max(peak, v);
+      minimum = std::min(minimum, v);
       ++validCount;
-      latest = sample;
       if (isMeasurement(previous))
         validDuration += std::max(0.0, sample["timestamp"].toDouble() - previous["timestamp"].toDouble());
     }
     previous = sample;
   }
-  mStats = {{"peak", peak}, {"avg", validCount ? std::round(sum / validCount) : 0},
+  mStats = {{"peak", peak}, {"min", minimum},
+            {"avg", validCount ? std::round(sum / validCount) : 0},
             {"first", first}, {"last", last}, {"growth", last - first},
             {"durationMs", duration() * 1000}, {"validCount", validCount},
             {"validDurationMs", validDuration},
             {"currentValid", !samples.isEmpty() && isMeasurement(samples.last())},
-            {"privateDirty", latest["total"].toObject()["privateDirtyKb"].toDouble()},
             {"pid", samples.isEmpty() ? QVariant{} : samples.last()["pid"].toVariant()}};
   mStatsValid = true;
   return mStats;

@@ -1,6 +1,7 @@
 import "Theme.js" as T
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Layouts
 import "Format.js" as F
 
 Popup {
@@ -8,7 +9,30 @@ Popup {
     popupType: Popup.Item
     property var data: ({})
     property var retained: ({})
-    onSourceChanged: if (!source)
+    readonly property bool pinned: retained.pinned === true
+    property real dragX: 0
+    property real dragY: 0
+    // Position of the on-screen card at the moment it is pinned. Keeping this
+    // avoids a jump when the pinned position is no longer clamped to the plot.
+    property real lastHoverX: 0
+    property real lastHoverY: 0
+    property real pinnedX: 0
+    property real pinnedY: 0
+    onXChanged: if (!pinned)
+        lastHoverX = x
+    onYChanged: if (!pinned)
+        lastHoverY = y
+    onPinnedChanged: {
+        if (pinned) {
+            pinnedX = lastHoverX;
+            pinnedY = lastHoverY;
+        } else {
+            dragX = 0;
+            dragY = 0;
+        }
+    }
+    // A pinned tooltip is cleared by X, Esc, or a press outside it.
+    onSourceChanged: if (!source && !retained.pinned)
         retained = ({})
     onDataChanged: {
         if (!source) {
@@ -18,7 +42,10 @@ Popup {
         }
         // The pointer may still generate plot hover events beneath this popup.
         // Keep the current rows and position stable while it is being read.
-        if (tipHover.hovered) {
+        // Freeze content only while the tooltip is actually shown and being
+        // read; a hidden popup may keep a stale hover state and must still
+        // pick up the next hover's retained content.
+        if (tipHover.hovered && visible) {
             leaveDelay.stop();
             return;
         }
@@ -32,13 +59,18 @@ Popup {
         id: leaveDelay
         interval: 220
         onTriggered: {
-            if (!tipHover.hovered)
+            // Only transient hover tips dismiss themselves. A pinned tip must
+            // survive the pointer entering and then leaving it.
+            if (!tipHover.hovered && !tip.pinned)
                 tip.retained = ({});
         }
     }
     property Item source: null
-    property real alpha: .8
+    property real alpha: .9
     property bool allowAboveSource: false
+    signal toggleRequested()
+    signal unpinRequested()
+    signal dismissed()
     function topBoundary() {
         if (!source || !parent)
             return 6;
@@ -52,26 +84,48 @@ Popup {
     }
     parent: Overlay.overlay
     visible: !!retained.heading && !!source && source.visible
-    closePolicy: Popup.NoAutoClose
+    closePolicy: pinned ? Popup.CloseOnPressOutside : Popup.NoAutoClose
+    onVisibleChanged: if (!visible && pinned)
+        dismissed()
     modal: false
     focus: false
     padding: 12
-    width: Math.min(parent ? parent.width - 12 : 500, 500, Math.max(380, table.implicitWidth + 24))
+    // Keep the card close to the actual row content; a wide card leaves a
+    // large empty gap between the category name and its value.
+    width: Math.min(parent ? parent.width - 12 : 340, 340)
     height: Math.min(implicitHeight, parent ? parent.height * (allowAboveSource ? 1 : .6) : 500, parent && source ? Math.max(60, parent.height - topBoundary() - 6) : 500)
-    implicitHeight: head.implicitHeight + table.implicitHeight + 38
-    x: {
+    implicitHeight: headRow.implicitHeight + table.implicitHeight + 38 + (toggleRow.visible ? toggleRow.height + 8 : 0)
+    function hoverX() {
         if (!source || !parent)
             return 0;
         var p = source.mapToItem(parent, retained.x || 0, retained.y || 0);
         var preferred = p.x + width + 22 <= parent.width ? p.x + 16 : p.x - width - 16;
         return Math.max(6, Math.min(parent.width - width - 6, preferred));
     }
-    y: {
+    function hoverY() {
         if (!source || !parent)
             return 0;
         var p = source.mapToItem(parent, retained.x || 0, retained.y || 0);
         var top = topBoundary();
-        return Math.max(top, Math.min(parent.height - height - 6, p.y - height - 16 > top ? p.y - height - 16 : p.y + 20));
+        var preferred = p.y - height - 16 > top ? p.y - height - 16 : p.y + 20;
+        return Math.max(top, Math.min(parent.height - height - 6, preferred));
+    }
+    x: {
+        if (!source || !parent)
+            return 0;
+        var base = pinned && pinnedX > 0 ? pinnedX : hoverX();
+        var preferred = base + (pinned ? dragX : 0);
+        return Math.max(6, Math.min(parent.width - width - 6, preferred));
+    }
+    y: {
+        if (!source || !parent)
+            return 0;
+        var base = pinned && pinnedY > 0 ? pinnedY : hoverY();
+        // A pinned card is a free-floating window; a hover tip stays below the
+        // plot header so it never covers the report controls.
+        var top = pinned ? 6 : topBoundary();
+        var preferred = base + (pinned ? dragY : 0);
+        return Math.max(top, Math.min(parent.height - height - 6, preferred));
     }
     background: Rectangle {
         color: Qt.rgba(1, 1, 1, tip.alpha)
@@ -87,20 +141,73 @@ Popup {
             onHoveredChanged: {
                 if (hovered)
                     leaveDelay.stop();
-                else
+                else if (!tip.pinned)
                     leaveDelay.restart();
             }
         }
-        WText {
-            id: head
+        RowLayout {
+            id: headRow
+            objectName: "tooltipHeader"
             width: parent.width
-            text: tip.retained.heading || ""
-            font.pixelSize: 12
-            color: T.muted
+            spacing: 6
+            Item {
+                id: titleDrag
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                implicitHeight: head.implicitHeight
+                WText {
+                    id: head
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: tip.retained.heading || ""
+                    font.pixelSize: 12
+                    color: T.muted
+                    elide: Text.ElideRight
+                }
+                // Drag by the title area only: the close button keeps its own
+                // tap target instead of competing with the drag handler.
+                DragHandler {
+                    id: tooltipDrag
+                    enabled: tip.pinned
+                    target: null
+                    property real startDragX: 0
+                    property real startDragY: 0
+                    onActiveChanged: {
+                        if (active) {
+                            startDragX = tip.dragX;
+                            startDragY = tip.dragY;
+                        }
+                    }
+                    onTranslationChanged: {
+                        if (active) {
+                            tip.dragX = startDragX + activeTranslation.x;
+                            tip.dragY = startDragY + activeTranslation.y;
+                        }
+                    }
+                }
+                HoverHandler {
+                    enabled: tip.pinned
+                    cursorShape: tooltipDrag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                }
+            }
+            WIcon {
+                objectName: "unpinTooltip"
+                visible: !!tip.retained.pinned
+                Layout.preferredWidth: 14
+                Layout.preferredHeight: 14
+                name: "CloseOutlined"
+                tone: "muted"
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                TapHandler {
+                    gesturePolicy: TapHandler.ReleaseWithinBounds
+                    onTapped: tip.unpinRequested()
+                }
+            }
         }
         ScrollView {
             width: parent.width
-            height: tip.height - head.height - 32
+            height: tip.height - headRow.height - 32 - (toggleRow.visible ? toggleRow.height + 8 : 0)
             clip: true
             Column {
                 id: table
@@ -114,6 +221,42 @@ Popup {
                         detail: modelData
                     }
                 }
+            }
+        }
+        Item {
+            id: toggleRow
+            objectName: "tooltipToggle"
+            readonly property bool actionable: (tip.retained.toggle || "").length > 0
+            width: parent.width
+            height: visible ? 22 : 0
+            visible: actionable || (tip.retained.hint || "").length > 0
+            WText {
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                text: tip.retained.toggle || tip.retained.hint || ""
+                color: toggleRow.actionable ? T.accent : T.muted
+                font.pixelSize: 12
+                font.weight: toggleRow.actionable ? Font.DemiBold : Font.Normal
+            }
+            WIcon {
+                objectName: "tooltipToggleIcon"
+                visible: toggleRow.actionable
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                width: 12
+                height: 12
+                name: "DownOutlined"
+                rotation: (tip.retained.toggle || "").indexOf("收起") === 0 ? 180 : 0
+                tone: "accent"
+            }
+            HoverHandler {
+                enabled: toggleRow.actionable
+                cursorShape: Qt.PointingHandCursor
+            }
+            TapHandler {
+                enabled: toggleRow.actionable
+                gesturePolicy: TapHandler.ReleaseWithinBounds
+                onTapped: tip.toggleRequested()
             }
         }
     }

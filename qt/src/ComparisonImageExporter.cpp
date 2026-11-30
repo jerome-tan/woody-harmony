@@ -228,12 +228,21 @@ bool ComparisonImageExporter::prepare(const QVariantList &reports, const QVarian
         x += widths[i];
         continue;
       }
-      const qreal firstHeight = textHeight(primary, widths[i] - 24, 14, row.value("fixed").toBool());
-      const qreal secondHeight = secondary.isEmpty() ? 0 : textHeight(secondary, widths[i] - 24, 12) + 4;
+      // Picked comparisons show one line per memory category; repeat the
+      // fixed category color in the table so the chart stays decodable.
+      const bool categoryCell = (mode == "picked" || mode == "snapshot") && i == 0;
+      const qreal lead = categoryCell ? 16 : 0;
+      const qreal firstHeight = textHeight(primary, widths[i] - 24 - lead, 14, row.value("fixed").toBool());
+      const qreal secondHeight = secondary.isEmpty() ? 0 : textHeight(secondary, widths[i] - 24 - lead, 12) + 4;
       const qreal top = y + (h - firstHeight - secondHeight) / 2;
-      text(p, QRectF(x + 12, top, widths[i] - 24, firstHeight), primary, QColor(cell.value("color", ink.name()).toString()), 14, row.value("fixed").toBool(), align);
+      if (categoryCell) {
+        p.setPen(Qt::NoPen);
+        p.setBrush(Report::color(primary));
+        p.drawEllipse(QPointF(x + 16, y + h / 2), 4, 4);
+      }
+      text(p, QRectF(x + 12 + lead, top, widths[i] - 24 - lead, firstHeight), primary, QColor(cell.value("color", ink.name()).toString()), 14, row.value("fixed").toBool(), align);
       if (!secondary.isEmpty())
-        text(p, QRectF(x + 12, top + firstHeight + 4, widths[i] - 24, secondHeight - 4), secondary, QColor(cell.value("secondaryColor", muted.name()).toString()), 12, false, align);
+        text(p, QRectF(x + 12 + lead, top + firstHeight + 4, widths[i] - 24 - lead, secondHeight - 4), secondary, QColor(cell.value("secondaryColor", muted.name()).toString()), 12, false, align);
       line.append(primary + (secondary.isEmpty() ? QString() : "  " + secondary));
       x += widths[i];
     }

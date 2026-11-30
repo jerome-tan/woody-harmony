@@ -1,5 +1,6 @@
 #pragma once
 #include "Report.h"
+#include <QElapsedTimer>
 #include <QImage>
 #include <QPointer>
 #include <QQuickPaintedItem>
@@ -42,6 +43,9 @@ public:
   Q_INVOKABLE void resetView();
   Q_INVOKABLE void followLatest();
   Q_INVOKABLE void setRange(double start, double end);
+  Q_INVOKABLE void toggleTooltipDetails();
+  Q_INVOKABLE void unpinTooltip();
+  Q_INVOKABLE void noteOutsideDismiss();
   void paint(QPainter *painter) override;
   // Paint the same chart directly into a full-content export, independent of a window.
   void renderContent(QPainter *painter) { draw(*painter); }
@@ -49,6 +53,7 @@ signals:
   void optionsChanged();
   void rangeChanged();
   void tooltipChanged();
+  void tooltipUnpinned();
   void pointSelected(int index);
 
 protected:
@@ -84,6 +89,27 @@ private:
        mFollowing = true, mComparison = false;
   int mSelected = -1, mDrag = 0;
   double mStart = 0, mEnd = 2, mSpan = 2, mHoverTime = -1;
+  // Width the user chose by zooming/resizing; 0 means the live default (30 s).
+  // Following keeps this width instead of snapping back to the default span.
+  double mFollowSpan = 0;
+  // The category tooltip is trimmed to the top contributors; the user can keep
+  // it expanded across hovers until collapsing it again.
+  bool mTooltipExpanded = false;
+  QPointF mLastHover{-1, -1};
+  // A click pins the tooltip to the sample under the cursor so its inline
+  // controls become reachable; hovering no longer moves or updates it.
+  bool mTooltipPinned = false;
+  QPointF mPinnedPos{-1, -1};
+  // Ignore the hover generated right after closing a pinned tooltip: without
+  // this the cursor (still over the chart) instantly opens a new hover tip.
+  QElapsedTimer mHoverLock;
+  // An outside press that dismissed the pinned tooltip must not immediately
+  // re-pin it on the release of the same click.
+  QElapsedTimer mOutsideUnpin;
+  bool mSkipPinThisClick = false;
+  // Whether the reports contain any valid sample, independent of category or
+  // report visibility. Hiding every series must not look like missing data.
+  bool mHasData = false;
   QPointF mPressed;
   double mDragStart = 0, mDragEnd = 0;
   QVariantMap mTooltip;

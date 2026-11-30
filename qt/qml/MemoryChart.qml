@@ -20,11 +20,11 @@ WCard {
     property string metric: "Total"
     property string alignment: "start"
     property int selectedIndex: -1
-    property real tooltipAlpha: .8
+    property real tooltipAlpha: .9
     property var hidden: []
     property var hiddenReports: []
     property bool smooth: false
-    property bool points: false
+    property bool points: true
     readonly property bool blockedByDialog: Window.window ? !!Window.window.modalDialogOpen : false
     readonly property bool narrow: width < 1000
     readonly property bool inlineOptions: controls && !narrow
@@ -43,6 +43,18 @@ WCard {
         if (hasCategories)
             selectedIndex = index;
         pointSelected(index);
+    }
+    function closePinnedTooltip() {
+        plot.unpinTooltip();
+        chartTip.retained = ({});
+        if (selectedIndex >= 0)
+            selectedIndex = -1;
+    }
+    Shortcut {
+        sequence: "Escape"
+        enabled: chartTip.retained.pinned === true && !chart.blockedByDialog &&
+                 !expanded.opened && !displayOptions.opened && !categoriesPopup.opened
+        onActivated: chart.closePinnedTooltip()
     }
     property alias plotItem: plot
     property bool maximized: false
@@ -101,7 +113,7 @@ WCard {
             visible: !chart.narrow || chart.live
             text: chart.live && !plot.following ? "跟随最新" : "重置视图"
             small: true
-            onClicked: plot.resetView()
+            onClicked: chart.live && !plot.following ? plot.followLatest() : plot.resetView()
         }
         WButton {
             objectName: "maximizeChart"
@@ -213,45 +225,24 @@ WCard {
                 spacing: 6
                 RowLayout {
                     width: parent.width
-                    WText {
-                        Layout.fillWidth: true
-                        text: chart.detailIndex < 0 ? "采样点明细" : (chart.selectedIndex < 0 ? "最新采样点" : "已选采样点") + " · " + (chart.detailIndex + 1)
-                        font.pixelSize: 12
-                        font.bold: true
-                    }
+                    spacing: 6
                     WButton {
-                        visible: chart.selectedIndex >= 0
-                        text: "返回最新"
+                        objectName: "selectAllCategories"
+                        text: "全选"
                         small: true
                         tone: "quiet"
-                        onClicked: chart.selectedIndex = -1
+                        onClicked: chart.hidden = []
                     }
-                }
-                WText {
-                    width: parent.width
-                    text: chart.detailData.heading || "暂无采样数据"
-                    color: T.muted
-                    font.pixelSize: 12
-                }
-                WText {
-                    width: parent.width
-                    visible: chart.detailIndex >= 0 && !chart.detailData.valid
-                    text: "此采样点无有效内存数据"
-                    color: T.muted
-                    font.pixelSize: 12
-                }
-                WText {
-                    objectName: "swapPssDetail"
-                    width: parent.width
-                    visible: chart.detailIndex >= 0 && Number(chart.detailData.swapPssKb) > 0
-                    text: "Swap Pss  " + F.bytes(chart.detailData.swapPssKb) + "（已换出）"
-                    color: T.muted
-                    font.pixelSize: 11
-                }
-                Rectangle {
-                    width: parent.width
-                    height: 1
-                    color: T.border
+                    WButton {
+                        objectName: "deselectAllCategories"
+                        text: "全不选"
+                        small: true
+                        tone: "quiet"
+                        onClicked: chart.hidden = (chart.detailData.items || []).map(function (item) {
+                            return item.name;
+                        })
+                    }
+
                 }
                 Repeater {
                     model: chart.detailData.items || []
@@ -273,12 +264,26 @@ WCard {
                                 chart.hidden = a;
                             }
                         }
-                        MemoryDetailRow {
+                        // The category panel is a compact legend and visibility
+                        // switch; numeric values live in the hover tooltip.
+                        Rectangle {
+                            Layout.preferredWidth: 8
+                            Layout.preferredHeight: 8
+                            Layout.alignment: Qt.AlignVCenter
+                            radius: 1
+                            color: categoryRow.modelData.color
+                        }
+                        WText {
                             Layout.fillWidth: true
-                            detail: categoryRow.modelData
-                            HoverHandler {
-                                onHoveredChanged: plot.highlight = hovered ? categoryRow.modelData.name : ""
-                            }
+                            Layout.minimumWidth: 0
+                            Layout.alignment: Qt.AlignVCenter
+                            text: categoryRow.modelData.label || F.categoryName(categoryRow.modelData.name)
+                            font.pixelSize: 12
+                            font.bold: categoryRow.modelData.name === "Total"
+                            elide: Text.ElideRight
+                        }
+                        HoverHandler {
+                            onHoveredChanged: plot.highlight = hovered ? categoryRow.modelData.name : ""
                         }
                     }
                 }
@@ -292,7 +297,7 @@ WCard {
         parent: categoriesButton
         x: Math.min(0, categoriesButton.width - width)
         y: categoriesButton.height + 5
-        width: Math.min(380, chart.Window.window ? chart.Window.window.width - 24 : 380)
+        width: Math.min(300, chart.Window.window ? chart.Window.window.width - 24 : 300)
         height: Math.min(360, chart.height - 8)
         padding: 14
         focus: true
@@ -344,6 +349,7 @@ WCard {
             onPointSelected: function (index) {
                 chart.selectPoint(index);
             }
+            onTooltipUnpinned: chartTip.retained = ({})
         }
         Rectangle {
             visible: chart.hasCategories && !chart.narrow
@@ -352,9 +358,10 @@ WCard {
             color: T.border
         }
         Loader {
+            objectName: "categoryPanel"
             visible: chart.hasCategories && !chart.narrow
             active: visible
-            Layout.preferredWidth: 350
+            Layout.preferredWidth: 200
             Layout.fillHeight: true
             Layout.leftMargin: visible ? 12 : 0
             sourceComponent: categoryList
@@ -362,11 +369,37 @@ WCard {
     }
 
     ChartTip {
+        id: chartTip
         objectName: "chartTip"
         allowAboveSource: chart.compact
         data: plot.tooltip
         source: !chart.visible || chart.blockedByDialog || expanded.opened || displayOptions.opened || categoriesPopup.opened ? null : plot
         alpha: chart.tooltipAlpha
+        onToggleRequested: {
+            plot.toggleTooltipDetails();
+            // The tooltip freezes while hovered; refresh it explicitly after
+            // the user toggles the category list.
+            chartTip.retained = plot.tooltip;
+        }
+        onUnpinRequested: chart.closePinnedTooltip()
+        onDismissed: {
+            plot.noteOutsideDismiss();
+            plot.unpinTooltip();
+            chartTip.retained = ({});
+        }
+    }
+    TapHandler {
+        enabled: chartTip.retained.pinned === true
+        onTapped: function (eventPoint, button) {
+            var p = eventPoint.scenePosition;
+            var tl = chartTip.mapToItem(null, 0, 0);
+            if (p.x >= tl.x && p.x <= tl.x + chartTip.width &&
+                p.y >= tl.y && p.y <= tl.y + chartTip.height)
+                return;
+            plot.noteOutsideDismiss();
+            plot.unpinTooltip();
+            chartTip.retained = ({});
+        }
     }
     Popup {
         id: expanded
@@ -394,10 +427,9 @@ WCard {
             chart.points = expandedLoader.item.points;
             chart.smooth = expandedLoader.item.smooth;
             chart.tooltipAlpha = expandedLoader.item.tooltipAlpha;
-            if (expandedLoader.item.plotItem.following)
-                plot.resetView();
-            else
-                plot.setRange(expandedLoader.item.plotItem.rangeStart, expandedLoader.item.plotItem.rangeEnd);
+            // Keep the window the user chose in the expanded chart, including
+            // its width when it stays attached to the newest sample.
+            plot.setRange(expandedLoader.item.plotItem.rangeStart, expandedLoader.item.plotItem.rangeEnd);
         }
         contentItem: Item {
             focus: true
@@ -431,8 +463,9 @@ WCard {
                     item.selectedIndex = Qt.binding(function () {
                         return chart.selectedIndex;
                     });
-                    if (!plot.following)
-                        item.plotItem.setRange(plot.rangeStart, plot.rangeEnd);
+                    // Open with the same window as the inline chart, including
+                    // the width chosen while following the newest sample.
+                    item.plotItem.setRange(plot.rangeStart, plot.rangeEnd);
                     item.restoreRequested.connect(function () {
                         expanded.close();
                     });

@@ -67,6 +67,16 @@ void MemoryPlot::setReports(const QVariantList &value) {
     connect(report, &QObject::destroyed, this, &MemoryPlot::rebuild);
   }
   mFollowing = true;
+  mFollowSpan = 0;
+  mTooltipExpanded = false;
+  mLastHover = QPointF(-1, -1);
+  mTooltipPinned = false;
+  mPinnedPos = QPointF(-1, -1);
+  mHoverLock.invalidate();
+  mOutsideUnpin.invalidate();
+  mSkipPinThisClick = false;
+  mTooltip.clear();
+  emit tooltipChanged();
   emit optionsChanged();
 }
 void MemoryPlot::invalidate() {
@@ -87,6 +97,18 @@ QRectF MemoryPlot::overviewRect() const {
 
 void MemoryPlot::rebuild() {
   mSeries.clear();
+  mHasData = false;
+  for (const auto &report : mReports) {
+    if (!report)
+      continue;
+    for (const auto &sample : report->samples)
+      if (Report::isMeasurement(sample)) {
+        mHasData = true;
+        break;
+      }
+    if (mHasData)
+      break;
+  }
   double alignedAnchor = 0;
   for (auto report : mReports)
     if (report && !report->samples.isEmpty()) {
@@ -115,8 +137,10 @@ void MemoryPlot::rebuild() {
     span = std::max(span, report->duration() + offset);
     if (mHiddenReports.contains(report->metadata["sessionDir"].toString()))
       continue;
+    // A comparison card holds one report, so it can show the full category
+    // breakdown. Only a true multi-report overlay narrows to one metric.
     const auto metrics =
-        (mReports.size() > 1 || mCompact || mComparison) ? QStringList{mMetric} : report->categories();
+        mReports.size() > 1 ? QStringList{mMetric} : report->categories();
     for (int mi = 0; mi < metrics.size(); ++mi) {
       const auto &metric = metrics[mi];
       if (mHidden.contains(metric))
@@ -143,10 +167,13 @@ void MemoryPlot::rebuild() {
         if (duplicates > 1)
           series.label += QString(" (%1)").arg(ordinal);
       }
-      series.color = (mReports.size() > 1 || ((mCompact || mComparison) && !report->compareColor.isEmpty())) ? QColor(report->compareColor.isEmpty()
-                                                      ? Report::comparisonColor(ri).name()
-                                                      : report->compareColor)
-                                         : Report::color(metric, mi);
+      // Multi-report overlays identify reports by their comparison color;
+      // single-report charts keep each memory category's fixed color.
+      series.color = mReports.size() > 1
+                         ? QColor(report->compareColor.isEmpty()
+                                      ? Report::comparisonColor(ri).name()
+                                      : report->compareColor)
+                         : Report::color(metric, mi);
       series.peak = report->peakIndex(metric);
       series.points.reserve(report->samples.size());
       for (const auto &sample : report->samples) {
@@ -166,7 +193,11 @@ void MemoryPlot::rebuild() {
   mSpan = std::max(2.0, span);
   if (mFollowing || wasFull) {
     mEnd = mSpan;
-    mStart = mLive ? std::max(0.0, mEnd - 30) : 0;
+    // A window the user narrowed stays attached to the newest sample with its
+    // new width; only the untouched (or reset) live view uses 30 seconds.
+    const double window =
+        mLive ? (mFollowSpan > 0 ? std::min(mFollowSpan, mSpan) : 30.0) : mSpan;
+    mStart = std::max(0.0, mEnd - window);
   } else {
     mEnd = std::min(mEnd, mSpan);
     mStart = std::min(mStart, std::max(0.0, mEnd - 2));
@@ -176,6 +207,7 @@ void MemoryPlot::rebuild() {
 }
 void MemoryPlot::resetView() {
   mFollowing = true;
+  mFollowSpan = 0;
   rebuild();
 }
 void MemoryPlot::followLatest() {
@@ -187,8 +219,33 @@ void MemoryPlot::setRange(double start, double end) {
   mStart = std::clamp(start, 0.0, mSpan - span);
   mEnd = mStart + span;
   mFollowing = mLive && mEnd >= mSpan - 0.001;
+  // Following pans the window the user resized instead of restoring its size.
+  mFollowSpan = mEnd - mStart;
   emit rangeChanged();
   invalidate();
+}
+void MemoryPlot::toggleTooltipDetails() {
+  if (!mTooltipPinned || mPinnedPos.x() < 0)
+    return;
+  mTooltipExpanded = !mTooltipExpanded;
+  hoverAt(mPinnedPos);
+}
+
+void MemoryPlot::unpinTooltip() {
+  if (!mTooltipPinned && mTooltip.isEmpty())
+    return;
+  mTooltipPinned = false;
+  mPinnedPos = QPointF(-1, -1);
+  mHoverLock.restart();
+  mTooltip.clear();
+  mHoverTime = -1;
+  emit tooltipChanged();
+  emit tooltipUnpinned();
+}
+
+void MemoryPlot::noteOutsideDismiss() {
+  mOutsideUnpin.restart();
+  mHoverLock.restart();
 }
 
 void MemoryPlot::draw(QPainter &p) {
@@ -255,7 +312,7 @@ void MemoryPlot::draw(QPainter &p) {
     p.setPen(QPen(QColor("#E7E2EF"), 1));
     p.drawLine(QPointF(x, area.top()), QPointF(x, area.bottom()));
     p.setPen(QColor("#665E73"));
-    if (hasMeasurements)
+    if (hasMeasurements || mHasData)
       p.drawText(QRectF(x - 28, area.bottom() + 4, 56, 18), Qt::AlignCenter,
                  QTime(0, 0).addMSecs(qRound((mStart + (mEnd - mStart) * i / timeTicks) * 1000)).toString(mSpan >= 3600 ? "HH:mm:ss" : "mm:ss"));
   }
@@ -263,7 +320,17 @@ void MemoryPlot::draw(QPainter &p) {
   p.drawLine(area.bottomLeft(), area.bottomRight());
   p.drawLine(area.topLeft(), area.bottomLeft());
   if (!hasMeasurements) {
-    p.drawText(area, Qt::AlignCenter, QStringLiteral("尚无有效采样点"));
+    if (!mHasData)
+      p.drawText(area, Qt::AlignCenter, QStringLiteral("尚无有效采样点"));
+    else if (!mSeries.isEmpty())
+      p.drawText(area, Qt::AlignCenter, QStringLiteral("当前区间无采样数据"));
+    else if (mReports.size() > 1)
+      p.drawText(area, Qt::AlignCenter, QStringLiteral("已隐藏全部报告"));
+    else
+      p.drawText(area, Qt::AlignCenter, QStringLiteral("已隐藏全部分类"));
+    if (!mCompact && mHasData)
+      p.drawText(QRectF(area.left(), area.bottom() + 22, area.width(), 18),
+                 Qt::AlignCenter, QStringLiteral("相对时间 (mm:ss)"));
     return;
   }
   if (!mCompact)
@@ -280,7 +347,7 @@ void MemoryPlot::draw(QPainter &p) {
       if (!mHighlight.isEmpty() && mHighlight != series.metric)
         color.setAlphaF(.18);
       const auto path = linePath(mapped, mSmooth);
-      if (series.metric == "Total" && mReports.size() == 1) {
+      if (series.metric == "Total" && mReports.size() == 1 && !mComparison) {
         auto areaPath = path;
         areaPath.lineTo(mapped.last().x(), area.bottom());
         areaPath.lineTo(mapped.first().x(), area.bottom());
@@ -430,10 +497,11 @@ void MemoryPlot::hoverAt(const QPointF &position) {
     emit tooltipChanged();
     return;
   }
+  mLastHover = position;
   const double time =
       mStart + (position.x() - area.left()) / area.width() * (mEnd - mStart);
   QVariantList items;
-  QString heading;
+  QString heading, tooltipToggle, tooltipHint;
   if (mReports.size() == 1) {
     auto *report = mReports.first().data();
     const int index = report->nearest(time);
@@ -448,9 +516,66 @@ void MemoryPlot::hoverAt(const QPointF &position) {
                  1000;
     const auto details = report->sampleDetails(index);
     heading = details["heading"].toString();
-    for (const auto &row : details["items"].toList())
-      if (!mHidden.contains(row.toMap()["name"].toString()))
+    // The full breakdown stays in the sample detail panel; the transient
+    // tooltip only highlights the categories that actually move the total.
+    constexpr int kTopCategories = 5;
+    const bool canPin = !mComparison;
+    int shownCategories = 0, otherCount = 0;
+    double totalKb = 0, otherKb = 0;
+    for (const auto &row : details["items"].toList()) {
+      const auto map = row.toMap();
+      const auto name = map["name"].toString();
+      if (name == "Total") {
+        totalKb = map["kb"].toDouble();
         items.append(row);
+        continue;
+      }
+      if (mHidden.contains(name))
+        continue;
+      const auto kb = map["kb"].toDouble();
+      if (kb <= 0)
+        continue;
+      if (mTooltipExpanded) {
+        items.append(row);
+        ++shownCategories;
+      } else if (shownCategories < kTopCategories) {
+        items.append(row);
+        ++shownCategories;
+      } else {
+        otherKb += kb;
+        ++otherCount;
+      }
+    }
+    if (mTooltipPinned) {
+      if (mTooltipExpanded) {
+        // The expanded list is only useful when it reveals more than the
+        // trimmed view; keep the persistent collapse control in that case.
+        if (shownCategories > kTopCategories)
+          tooltipToggle = QStringLiteral("收起");
+      } else if (otherCount > 0) {
+        items.append(QVariantMap{{"name", "other"},
+                                 {"label",
+                                  QStringLiteral("其他 %1 项").arg(otherCount)},
+                                 {"kb", otherKb},
+                                 {"percent", totalKb > 0 ? otherKb / totalKb * 100 : 0},
+                                 {"color", QColor("#665E73")}});
+        tooltipToggle = QStringLiteral("展开其余 %1 项").arg(otherCount);
+      }
+    } else if (mTooltipExpanded) {
+      // Expansion is toggled from a pinned tooltip; hovering must stay
+      // read-only so the cursor never has to chase a moving control.
+      if (canPin && shownCategories > kTopCategories)
+        tooltipHint = QStringLiteral("点击采样点固定后可收起");
+    } else if (otherCount > 0) {
+      items.append(QVariantMap{{"name", "other"},
+                               {"label",
+                                QStringLiteral("其他 %1 项").arg(otherCount)},
+                               {"kb", otherKb},
+                               {"percent", totalKb > 0 ? otherKb / totalKb * 100 : 0},
+                               {"color", QColor("#665E73")}});
+      if (canPin)
+        tooltipHint = QStringLiteral("点击采样点固定后可展开");
+    }
   } else {
     mHoverTime = time;
     heading = QString::number(time, 'f', 1) + " s";
@@ -476,14 +601,24 @@ void MemoryPlot::hoverAt(const QPointF &position) {
   mTooltip = {{"x", position.x()},
               {"y", position.y()},
               {"heading", heading},
-              {"items", items}};
+              {"items", items},
+              {"toggle", tooltipToggle},
+              {"hint", tooltipHint},
+              {"pinned", mTooltipPinned}};
   emit tooltipChanged();
 }
 void MemoryPlot::hoverMoveEvent(QHoverEvent *event) {
-  if (!mDrag)
-    hoverAt(event->position());
+  if (mDrag || mTooltipPinned)
+    return;
+  if (mHoverLock.isValid() && mHoverLock.elapsed() < 300)
+    return;
+  mHoverLock.invalidate();
+  hoverAt(event->position());
 }
 void MemoryPlot::hoverLeaveEvent(QHoverEvent *) {
+  if (mTooltipPinned)
+    return;
+  mHoverLock.invalidate();
   mTooltip.clear();
   mHoverTime = -1;
   emit tooltipChanged();
@@ -513,11 +648,14 @@ void MemoryPlot::wheelEvent(QWheelEvent *event) {
                  anchor = mStart + fraction * (mEnd - mStart);
     setRange(anchor - fraction * span, anchor + (1 - fraction) * span);
   }
-  hoverAt(event->position());
+  if (!mTooltipPinned)
+    hoverAt(event->position());
   event->accept();
 }
 void MemoryPlot::mousePressEvent(QMouseEvent *event) {
   mPressed = event->position();
+  mSkipPinThisClick =
+      mOutsideUnpin.isValid() && mOutsideUnpin.elapsed() < 100;
   mDragStart = mStart;
   mDragEnd = mEnd;
   const auto overview = overviewRect();
@@ -562,12 +700,48 @@ void MemoryPlot::mouseMoveEvent(QMouseEvent *event) {
 void MemoryPlot::mouseReleaseEvent(QMouseEvent *event) {
   if (mDrag == 1 && (event->position() - mPressed).manhattanLength() < 4 &&
       !mReports.isEmpty() && mReports.first()) {
+    auto *report = mReports.first().data();
     const auto time = mStart + (event->position().x() - plotRect().left()) /
                                    plotRect().width() * (mEnd - mStart);
-    emit pointSelected(mReports.first()->nearest(time));
+    const int clickIndex = report->nearest(time);
+    const bool wasPinned = mTooltipPinned;
+    const bool recentlyUnpinned = mSkipPinThisClick;
+    mSkipPinThisClick = false;
+    if (wasPinned)
+      unpinTooltip();
+    int selectedIndex = clickIndex;
+    if (!wasPinned && !recentlyUnpinned && mReports.size() == 1 &&
+        !mComparison) {
+      bool pinnedCurrent = false;
+      // Pin the card that is on screen, including its point and position.
+      // Recomputing from the click position makes the card jump and can even
+      // switch to a neighbouring sample.
+      if (!mTooltip.isEmpty() && mHoverTime >= 0) {
+        const int hoverIndex = report->nearest(mHoverTime);
+        if (hoverIndex >= 0 &&
+            Report::isMeasurement(report->samples[hoverIndex])) {
+          mTooltipPinned = true;
+          mPinnedPos = QPointF(mTooltip["x"].toDouble(),
+                               mTooltip["y"].toDouble());
+          hoverAt(mPinnedPos);
+          selectedIndex = hoverIndex;
+          pinnedCurrent = true;
+        }
+      }
+      if (!pinnedCurrent && clickIndex >= 0 &&
+          Report::isMeasurement(report->samples[clickIndex])) {
+        mTooltipPinned = true;
+        mPinnedPos = event->position();
+        hoverAt(event->position());
+        selectedIndex = clickIndex;
+      }
+    }
+    emit pointSelected(selectedIndex);
   }
   mDrag = 0;
-  hoverAt(event->position());
+  if (!mTooltipPinned &&
+      !(mHoverLock.isValid() && mHoverLock.elapsed() < 300))
+    hoverAt(event->position());
 }
 void MemoryPlot::geometryChange(const QRectF &next, const QRectF &old) {
   QQuickPaintedItem::geometryChange(next, old);

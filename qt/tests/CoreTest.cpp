@@ -103,6 +103,7 @@ private slots:
     report.append(sample(2000, 2000, 600));
     QVERIFY(!report.totalIncludesSwap());
     QCOMPARE(report.stats()["peak"].toInt(), 1400);
+    QCOMPARE(report.stats()["min"].toInt(), 700);
     QCOMPARE(report.stats()["growth"].toInt(), 700);
     QCOMPARE(report.totalAt(1), 1400.0);
     QCOMPARE(report.peakIndex(), 1);
@@ -120,6 +121,7 @@ private slots:
     report.setTotalIncludesSwap(true);
     QVERIFY(report.totalIncludesSwap());
     QCOMPARE(report.stats()["peak"].toInt(), 2000);
+    QCOMPARE(report.stats()["min"].toInt(), 1000);
     QCOMPARE(report.totalAt(1), 2000.0);
     details = report.sampleDetails(1);
     rows = details["items"].toList();
@@ -129,6 +131,7 @@ private slots:
 
     report.setTotalIncludesSwap(false);
     QCOMPARE(report.stats()["peak"].toInt(), 1400);
+    QCOMPARE(report.stats()["min"].toInt(), 700);
   }
   void waitingSamplesAreNotMeasurements() {
     Report report;
@@ -144,6 +147,7 @@ private slots:
     report.append(sample(3000, 42, 200));
     report.append(sample(4000, QJsonValue::Null, 0));
     QCOMPARE(report.stats()["avg"].toInt(), 150);
+    QCOMPARE(report.stats()["min"].toInt(), 100);
     QCOMPARE(report.stats()["validCount"].toInt(), 2);
     QCOMPARE(report.stats()["validDurationMs"].toInt(), 1000);
     QCOMPARE(report.stats()["last"].toInt(), 200);
@@ -155,6 +159,7 @@ private slots:
     report.append(legacy);
     QCOMPARE(report.stats()["validCount"].toInt(), 3);
     QCOMPARE(report.stats()["last"].toInt(), 0);
+    QCOMPARE(report.stats()["min"].toInt(), 0);
     QVERIFY(report.stats()["currentValid"].toBool());
   }
   void procMeminfo() {

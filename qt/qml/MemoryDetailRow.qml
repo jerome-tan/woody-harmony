@@ -19,6 +19,7 @@ RowLayout {
         text: row.detail.label || F.categoryName(row.detail.name)
         font.pixelSize: 12
         font.bold: row.detail.name === "Total"
+        elide: Text.ElideRight
     }
     Column {
         Layout.preferredWidth: 88

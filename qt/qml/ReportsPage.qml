@@ -273,7 +273,7 @@ ColumnLayout {
             WText {
                 Layout.fillWidth: true
                 text: root.mixed ? "请选择同类型报告进行对比" : root.selected.length > 4 ? "最多对比 4 份报告" : root.selected.length < 2 ? "至少选择 2 份报告" : ""
-                color: T.positive
+                color: T.error
                 font.pixelSize: 12
             }
             WButton {
