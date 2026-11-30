@@ -40,12 +40,10 @@ Popup {
             leaveDelay.stop();
             return;
         }
-        // The pointer may still generate plot hover events beneath this popup.
-        // Keep the current rows and position stable while it is being read.
-        // Freeze content only while the tooltip is actually shown and being
-        // read; a hidden popup may keep a stale hover state and must still
-        // pick up the next hover's retained content.
-        if (tipHover.hovered && visible) {
+        // Freeze an unpinned hover card while the pointer is reading it. A
+        // pin transition must still reach the card even when the pointer
+        // happens to remain over it.
+        if (tipHover.hovered && visible && data.pinned !== true) {
             leaveDelay.stop();
             return;
         }
