@@ -58,6 +58,9 @@ def main():
     add('hover sample',eval='qa.hover(plot,plot.width*.6,plot.height*.5)',wait='qa.find(report,"chartTip").visible && qa.find(report,"chartTip").retained.items.length===7',window='report',screenshot='tooltip.png')
     add('enter tooltip',eval='var tip=qa.find(report,"chartTip");qa.hover(tip.contentItem,40,30)')
     add('tooltip remains enterable',delay=500,assert_='tip.visible && tip.retained.items.length===7 && tip.retained.items[6].label.indexOf("其他 8 项")===0 && tip.retained.items.every(i=>i.name==="other"||i.kb>0) && (tip.retained.hint||"").indexOf("固定后可展开")>=0 && tip.y>=plot.mapToItem(tip.parent,0,0).y')
+    # Move back to the chart before clicking. A click while the pointer is still
+    # inside the floating card can hit the card instead of the plot.
+    add('return to chart before pin',delay=200,eval='qa.hover(plot,plot.width*.6,plot.height*.5)')
     add('pin tooltip sample',eval='qa.click(plot,plot.width*.6,plot.height*.5)',wait='tip.retained.pinned===true && tip.visible',timeout=5000)
     add('expand pinned categories',eval='qa.click(qa.find(report,"tooltipToggle"),-1,-1)',wait='tip.retained.items.length===14 && tip.retained.toggle==="收起"',timeout=5000)
     add('collapse pinned categories',eval='qa.click(qa.find(report,"tooltipToggle"),-1,-1)',wait='tip.retained.items.length===7 && tip.retained.toggle.indexOf("展开其余")===0',timeout=5000)
