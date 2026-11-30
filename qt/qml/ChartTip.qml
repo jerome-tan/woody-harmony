@@ -97,8 +97,20 @@ Popup {
         if (!source || !parent)
             return 0;
         var p = source.mapToItem(parent, retained.x || 0, retained.y || 0);
-        var preferred = p.x + width + 22 <= parent.width ? p.x + 16 : p.x - width - 16;
-        return Math.max(6, Math.min(parent.width - width - 6, preferred));
+        var right = Math.min(parent.width - width - 6, p.x + 16);
+        var left = Math.max(6, p.x - width - 16);
+        var below = Math.min(parent.height - height - 6, p.y + 20);
+        // Near the bottom the card is clamped onto the cursor, which makes the
+        // chart sample impossible to click. Keep the card on the other side in
+        // that case.
+        var overlapsY = p.y >= below - 6 && p.y <= below + height + 6;
+        var preferred = p.x + width + 22 <= parent.width ? right : left;
+        if (overlapsY && p.x >= preferred - 6 && p.x <= preferred + width + 6) {
+            var alternate = preferred === right ? left : right;
+            if (p.x < alternate - 6 || p.x > alternate + width + 6)
+                preferred = alternate;
+        }
+        return preferred;
     }
     function hoverY() {
         if (!source || !parent)
