@@ -56,15 +56,16 @@ def main():
     add('trend layout',delay=300,wait='report.active',assert_='plot.width>300 && plot.height>200 && qa.find(report,"statCards").height===86',window='report',screenshot='trend.png')
     add('zoom native chart',eval='qa.wheel(plot,plot.width/2,plot.height/2,400)',assert_='plot.rangeEnd-plot.rangeStart<plot.totalSpan')
     add('hover sample',eval='qa.hover(plot,plot.width*.6,plot.height*.5)',wait='qa.find(report,"chartTip").visible && qa.find(report,"chartTip").retained.items.length===7',window='report',screenshot='tooltip.png')
-    add('enter tooltip',eval='var tip=qa.find(report,"chartTip");qa.hover(tip.contentItem,40,30)')
-    add('tooltip remains enterable',delay=500,assert_='tip.visible && tip.retained.items.length===7 && tip.retained.items[6].label.indexOf("其他 8 项")===0 && tip.retained.items.every(i=>i.name==="other"||i.kb>0) && (tip.retained.hint||"").indexOf("固定后可展开")>=0 && tip.y>=plot.mapToItem(tip.parent,0,0).y')
-    # Move back to the chart before clicking. A click while the pointer is still
-    # inside the floating card can hit the card instead of the plot.
-    add('return to chart before pin',delay=200,eval='qa.hover(plot,plot.width*.6,plot.height*.5)')
+    # Pin from the normal hover state first. A real reader clicks the chart
+    # while the pointer is on the plot, not after moving it into the card.
     add('pin tooltip sample',eval='qa.click(plot,plot.width*.6,plot.height*.5)',wait='tip.retained.pinned===true && tip.visible',timeout=5000)
     add('expand pinned categories',eval='qa.click(qa.find(report,"tooltipToggle"),-1,-1)',wait='tip.retained.items.length===14 && tip.retained.toggle==="收起"',timeout=5000)
     add('collapse pinned categories',eval='qa.click(qa.find(report,"tooltipToggle"),-1,-1)',wait='tip.retained.items.length===7 && tip.retained.toggle.indexOf("展开其余")===0',timeout=5000)
     add('close pinned tooltip',eval='qa.click(qa.find(report,"unpinTooltip"),-1,-1)',wait='!tip.visible',timeout=5000)
+    add('clear tooltip after close',delay=450,eval='qa.hover(report.bodyItem,2,2)')
+    add('hover sample again',eval='qa.hover(plot,plot.width*.6,plot.height*.5)',wait='tip.visible && tip.retained.pinned!==true',timeout=5000)
+    add('enter tooltip',eval='var tip=qa.find(report,"chartTip");qa.hover(tip.contentItem,40,30)')
+    add('tooltip remains enterable',delay=500,assert_='tip.visible && tip.retained.items.length===7 && tip.retained.items[6].label.indexOf("其他 8 项")===0 && tip.retained.items.every(i=>i.name==="other"||i.kb>0) && (tip.retained.hint||"").indexOf("固定后可展开")>=0 && tip.y>=plot.mapToItem(tip.parent,0,0).y')
     add('leave tooltip',eval='qa.hover(report.bodyItem,2,2)')
     add('tooltip dismissed',wait='!tip.visible',timeout=2500)
     add('expand chart',eval='qa.click(qa.find(report,"maximizeChart"),-1,-1)',wait='qa.find(report,"expandedChart").opened')
