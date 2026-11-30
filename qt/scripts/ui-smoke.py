@@ -58,7 +58,9 @@ def main():
     add('hover sample',eval='var tip=qa.find(report,"chartTip");qa.hover(plot,plot.width*.6,plot.height*.5)',wait='tip.visible && tip.retained.items.length===7',window='report',screenshot='tooltip.png')
     # Pin from the normal hover state first. A real reader clicks the chart
     # while the pointer is on the plot, not after moving it into the card.
-    add('pin tooltip sample',eval='var pinPoint=plot.mapToItem(tip.parent,plot.width*.6,plot.height*.5);qa.print("PINPRE tip="+[tip.x,tip.y,tip.width,tip.height]+" point="+[pinPoint.x,pinPoint.y]+" plotTip="+JSON.stringify(plot.tooltip));var clicked=qa.click(plot,plot.width*.6,plot.height*.5);qa.print("PINPOST clicked="+clicked+" plotTip="+JSON.stringify(plot.tooltip)+" retained="+JSON.stringify(tip.retained))',wait='tip.retained.pinned===true && tip.visible',timeout=5000)
+    # Click the exact point the tooltip was built for. Recomputing .6 after the
+    # card appears can land on a different point if the plot width settles.
+    add('pin tooltip sample',eval='var pinPoint=plot.mapToItem(tip.parent,tip.retained.x,tip.retained.y);qa.print("PINPRE tip="+[tip.x,tip.y,tip.width,tip.height]+" point="+[pinPoint.x,pinPoint.y]+" retainedXY="+[tip.retained.x,tip.retained.y]+" plotTip="+JSON.stringify(plot.tooltip));var clicked=qa.click(plot,tip.retained.x,tip.retained.y);qa.print("PINPOST clicked="+clicked+" plotTip="+JSON.stringify(plot.tooltip)+" retained="+JSON.stringify(tip.retained))',wait='tip.retained.pinned===true && tip.visible',timeout=5000)
     add('expand pinned categories',eval='qa.click(qa.find(report,"tooltipToggle"),-1,-1)',wait='tip.retained.items.length===14 && tip.retained.toggle==="收起"',timeout=5000)
     add('collapse pinned categories',eval='qa.click(qa.find(report,"tooltipToggle"),-1,-1)',wait='tip.retained.items.length===7 && tip.retained.toggle.indexOf("展开其余")===0',timeout=5000)
     add('close pinned tooltip',eval='qa.click(qa.find(report,"unpinTooltip"),-1,-1)',wait='!tip.visible',timeout=5000)
