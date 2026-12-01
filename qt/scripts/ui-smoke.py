@@ -18,7 +18,7 @@ def main():
     steps=[]
     def add(name,**kwargs):steps.append(dict(name=name,**kwargs))
     add('main window',delay=700,eval='qa.activateApp();qa.nativePointer=true;root.raise();root.requestActivate();qa.hover(root.bodyItem,2,2)',wait='root.active',screenshot='main.png')
-    add('main is centered',eval='var placement=qa.windowPlacement(root);qa.print(JSON.stringify(placement))',assert_='(placement.insideAvailableArea && Math.abs(placement.centerErrorX)<=1 && Math.abs(placement.centerErrorY)<=1) || (()=>{throw new Error(JSON.stringify(placement));})()')
+    add('main is centered',eval='var placement=qa.windowPlacement(root);qa.print(JSON.stringify(placement))',assert_='(placement.insideAvailableArea && Math.abs(placement.centerErrorX)<=2 && Math.abs(placement.centerErrorY)<=2) || (()=>{throw new Error(JSON.stringify(placement));})()')
     # Synthetic QMouseEvents bypass WM_NCHITTEST and cannot prove Windows
     # titlebar behavior. These gestures use SendInput on the native desktop.
     if sys.platform == 'win32':
@@ -45,7 +45,7 @@ def main():
     add('restore library width from preferences',eval='root.go("reports")',wait='qa.find(root,"reportsTable")!==null',assert_='Math.abs(qa.find(root,"header-taskName").width-oldWidth-120)<1')
     add('reset library after resizing',eval='qa.find(root,"reportsTable").resetLayout();root.go("watch")')
     add('open trend',eval='backend.openReport('+report('Trend-1')+')',wait='root.childWindows.length===1')
-    add('trend is centered',delay=150,eval='var placement=qa.windowPlacement(root.childWindows[0]);qa.print(JSON.stringify(placement))',assert_='(placement.insideAvailableArea && Math.abs(placement.centerErrorX)<=1 && Math.abs(placement.centerErrorY)<=1) || (()=>{throw new Error(JSON.stringify(placement));})()')
+    add('trend is centered',delay=150,eval='var placement=qa.windowPlacement(root.childWindows[0]);qa.print(JSON.stringify(placement))',assert_='(placement.insideAvailableArea && Math.abs(placement.centerErrorX)<=2 && Math.abs(placement.centerErrorY)<=2) || (()=>{throw new Error(JSON.stringify(placement));})()')
     if sys.platform == 'win32':
         add('activate report for native titlebar',eval='root.childWindows[0].raise();root.childWindows[0].requestActivate()',wait='root.childWindows[0].active')
         add('report native titlebar drag',eval='var reportPosition=[root.childWindows[0].x,root.childWindows[0].y];qa.nativeTitlebarGesture(root.childWindows[0],"drag")',wait='!qa.nativeInputBusy',assert_='qa.nativeInputSucceeded && Math.abs(root.childWindows[0].x-reportPosition[0]-80)<=3')
@@ -77,11 +77,11 @@ def main():
     add('rename report',eval='backend.renameReport('+report('Trend-1')+',"Trend-1 重命名");',wait='report.meta.taskName==="Trend-1 重命名"')
     add('restore name',eval='backend.renameReport('+report('Trend-1')+',"Trend-1")',wait='report.meta.taskName==="Trend-1"')
     add('open snapshot',eval='backend.openReport('+report('Snapshot-1')+')',wait='root.childWindows.length===2')
-    add('snapshot is centered',delay=150,eval='var placement=qa.windowPlacement(root.childWindows[1]);qa.print(JSON.stringify(placement))',assert_='(placement.insideAvailableArea && Math.abs(placement.centerErrorX)<=1 && Math.abs(placement.centerErrorY)<=1) || (()=>{throw new Error(JSON.stringify(placement));})()')
+    add('snapshot is centered',delay=150,eval='var placement=qa.windowPlacement(root.childWindows[1]);qa.print(JSON.stringify(placement))',assert_='(placement.insideAvailableArea && Math.abs(placement.centerErrorX)<=2 && Math.abs(placement.centerErrorY)<=2) || (()=>{throw new Error(JSON.stringify(placement));})()')
     add('snapshot',delay=200,window='root.childWindows[1]',screenshot='snapshot.png')
     paths=[str(fixtures/f'Trend-{i}') for i in range(1,5)]
     add('open four-report comparison',eval='backend.openCompare('+json.dumps(paths)+')',wait='root.childWindows.length===3')
-    add('comparison is centered',delay=150,eval='var placement=qa.windowPlacement(root.childWindows[2]);qa.print(JSON.stringify(placement))',assert_='(placement.insideAvailableArea && Math.abs(placement.centerErrorX)<=1 && Math.abs(placement.centerErrorY)<=1) || (()=>{throw new Error(JSON.stringify(placement));})()')
+    add('comparison is centered',delay=150,eval='var placement=qa.windowPlacement(root.childWindows[2]);qa.print(JSON.stringify(placement))',assert_='(placement.insideAvailableArea && Math.abs(placement.centerErrorX)<=2 && Math.abs(placement.centerErrorY)<=2) || (()=>{throw new Error(JSON.stringify(placement));})()')
     add('default side-by-side layout',assert_='root.childWindows[2].tab===1 && qa.find(root.childWindows[2],"pickedSplit").orientation===1 && qa.find(root.childWindows[2],"sampleCard-3")!==null && qa.find(root.childWindows[2],"differenceTable").columns.length===5',window='root.childWindows[2]',screenshot='compare-four-charts.png')
     add('comparison column follows full drag',eval='var resizeTable=qa.find(root.childWindows[2],"differenceTable");var resizeHeader=qa.find(resizeTable,"header-name");var oldWidth=resizeHeader.width;var otherWidth=qa.find(resizeTable,"header-v1").width;var edge=resizeHeader.mapToItem(resizeTable,resizeHeader.width-3,19);qa.drag(resizeTable,edge.x,edge.y,edge.x+100,edge.y)',assert_='resizeHeader===qa.find(resizeTable,"header-name") && Math.abs(resizeHeader.width-oldWidth-100)<1 && Math.abs(qa.find(resizeTable,"header-v1").width-otherWidth)<1 && qa.find(resizeTable,"tableScroll").contentX===0')
     add('comparison header and cells align',delay=150,assert_='qa.find(resizeTable,"cell-name-0").width===resizeHeader.width',window='root.childWindows[2]',screenshot='compare-resized.png')

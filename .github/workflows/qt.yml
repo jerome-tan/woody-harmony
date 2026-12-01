@@ -28,7 +28,7 @@ jobs:
             platform: mac
             arch: arm64
             cmake_arch: arm64
-          - os: macos-26-intel
+          - os: macos-15-intel
             platform: mac
             arch: x64
             cmake_arch: x86_64
