@@ -252,7 +252,7 @@ ApplicationWindow {
         width: 460
         modal: true
         title: "关于 Woody"
-        readonly property string versionText: "版本：" + buildInfo.version + "\nGit 提交：" + buildInfo.commit + "\nQt：" + buildInfo.qt + "\n运行系统：" + buildInfo.os + " (" + buildInfo.arch + ")"
+        readonly property string versionText: "版本：" + buildInfo.version + "\nGit 提交：" + buildInfo.commit + "\n构建日期：" + buildInfo.date + "\nQt：" + buildInfo.qt + "\n运行系统：" + buildInfo.os + " (" + buildInfo.arch + ")"
         standardButtons: Dialog.Close
         footer: Item {
             implicitHeight: 62

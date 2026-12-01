@@ -88,6 +88,7 @@ int main(int argc, char **argv) {
   engine.rootContext()->setContextProperty(
       "buildInfo", QVariantMap{{"version", WOODY_VERSION},
                                {"commit", WOODY_COMMIT},
+                               {"date", WOODY_BUILD_DATE},
                                {"qt", QT_VERSION_STR},
                                {"os", QSysInfo::prettyProductName()},
                                {"arch", QSysInfo::currentCpuArchitecture()}});
