@@ -51,6 +51,29 @@ int main(int argc, char **argv) {
       out << target.toString() << '\n';
     return 0;
   }
+  if (command.contains("bm dump -a -l")) {
+    QThread::msleep(state["appsDelayMs"].toInt(0));
+    if (state["failApps"].toBool())
+      return 1;
+    if (state.contains("labelsOutput")) {
+      out << state["labelsOutput"].toString();
+      return 0;
+    }
+    const auto bundles = state.value("installedBundles").toArray(
+        {"com.example.stopped", "com.example.woodyqa"});
+    const QJsonObject defaultLabels{{"com.example.stopped", "已停止应用"},
+                                    {"com.example.woodyqa", "Woody QA"}};
+    const auto labels = state.value("labels").toObject(defaultLabels);
+    QJsonArray entries;
+    for (const auto &bundle : bundles) {
+      const auto name = bundle.toString();
+      const auto label = labels.value(name).toString();
+      entries.append(QJsonObject{{"bundleName", name},
+                                 {"label", label.isEmpty() ? name : label}});
+    }
+    out << QJsonDocument(entries).toJson(QJsonDocument::Compact) << '\n';
+    return 0;
+  }
   if (command.contains("bm dump -a")) {
     QThread::msleep(state["appsDelayMs"].toInt(0));
     if (state["failApps"].toBool())

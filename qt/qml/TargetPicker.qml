@@ -33,7 +33,8 @@ Column {
             return;
         var query = appSearch.text.toLowerCase();
         var apps = backend.apps.filter(function (a) {
-            return a.bundleName.toLowerCase().indexOf(query) >= 0;
+            return a.bundleName.toLowerCase().indexOf(query) >= 0
+                || String(a.label || "").toLowerCase().indexOf(query) >= 0;
         });
         var byBundle = {};
         apps.forEach(function (a) { byBundle[a.bundleName] = a; });
@@ -49,6 +50,7 @@ Column {
         apps.forEach(function (a) {
             var roles = {
                 bundleName: a.bundleName,
+                label: a.label || a.bundleName,
                 pid: Number(a.pid) || 0
             };
             var index = existing[a.bundleName];
@@ -59,6 +61,8 @@ Column {
                 // Refresh their initial ordering when the dialog is reopened.
                 if (appRows.get(index).pid !== roles.pid)
                     appRows.setProperty(index, "pid", roles.pid);
+                if (appRows.get(index).label !== roles.label)
+                    appRows.setProperty(index, "label", roles.label);
             }
         });
         if (reset)
@@ -160,20 +164,36 @@ Column {
             id: appButton
             objectName: "appPicker"
             Layout.fillWidth: true
-            implicitHeight: Math.max(40, selectedBundleLabel.implicitHeight + 16)
+            implicitHeight: Math.max(40, selectedAppColumn.implicitHeight + 16)
             text: root.selectedBundle || "请选择应用"
             enabled: !root.locked && backend.target.length > 0
-            Accessible.name: text + (root.selectedApp ? "，" + selectedDebug.text + "，" + selectedStatus.text : "")
+            Accessible.name: (root.selectedApp && root.selectedApp.label ? root.selectedApp.label + "，" : "") + text + (root.selectedApp ? "，" + selectedDebug.text + "，" + selectedStatus.text : "")
             contentItem: RowLayout {
                 spacing: 12
-                WText {
-                    id: selectedBundleLabel
+                ColumnLayout {
+                    id: selectedAppColumn
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
-                    text: appButton.text
-                    color: appButton.enabled ? T.text : T.disabled
-                    wrapMode: Text.WrapAnywhere
-                    elide: Text.ElideNone
+                    spacing: 2
+                    WText {
+                        id: selectedAppLabel
+                        Layout.fillWidth: true
+                        text: root.selectedApp ? root.selectedApp.label : ""
+                        visible: !!root.selectedApp && root.selectedApp.label !== root.selectedBundle
+                        color: appButton.enabled ? T.text : T.disabled
+                        font.pixelSize: 13
+                        elide: Text.ElideRight
+                    }
+                    WText {
+                        id: selectedBundleLabel
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        text: appButton.text
+                        color: selectedAppLabel.visible ? T.muted : (appButton.enabled ? T.text : T.disabled)
+                        font.pixelSize: selectedAppLabel.visible ? 13 : 14
+                        wrapMode: Text.WrapAnywhere
+                        elide: Text.ElideNone
+                    }
                 }
                 AppDebugTag {
                     id: selectedDebug
@@ -237,7 +257,7 @@ Column {
                     id: appSearch
                     objectName: "appSearch"
                     Layout.fillWidth: true
-                    placeholderText: "搜索完整包名"
+                    placeholderText: "搜索应用名或包名"
                     onTextChanged: {
                         root.revealSelectionPending = false;
                         root.syncAppRows(true);
@@ -264,6 +284,7 @@ Column {
                     id: appRow
                     objectName: "app-" + bundleName
                     required property string bundleName
+                    required property string label
                     required property int pid
                     function confirmSelection() {
                         root.pendingBundle = bundleName;
@@ -274,7 +295,7 @@ Column {
                         bundleName: bundleName, pid: pid
                     })
                     width: appList.width
-                    height: Math.max(52, appBundleLabel.implicitHeight + 12)
+                    height: Math.max(52, appLabelColumn.implicitHeight + 12)
                     topPadding: 6
                     bottomPadding: 6
                     background: Rectangle {
@@ -287,15 +308,33 @@ Column {
                             checked: root.pendingBundle === appRow.bundleName
                             onClicked: root.pendingBundle = appRow.bundleName
                             onDoubleClicked: appRow.confirmSelection()
-                            Accessible.name: appRow.bundleName
+                            Accessible.name: appRow.label + (appRow.label !== appRow.bundleName ? "，" + appRow.bundleName : "")
                         }
-                        WText {
-                            id: appBundleLabel
+                        ColumnLayout {
+                            id: appLabelColumn
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
-                            text: appRow.bundleName
-                            wrapMode: Text.WrapAnywhere
-                            elide: Text.ElideNone
+                            spacing: 2
+                            WText {
+                                id: appLabelText
+                                objectName: "appLabel-" + appRow.bundleName
+                                Layout.fillWidth: true
+                                text: appRow.label
+                                font.pixelSize: 13
+                                wrapMode: Text.WrapAnywhere
+                                elide: Text.ElideNone
+                            }
+                            WText {
+                                id: appBundleLabel
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                visible: appRow.label !== appRow.bundleName
+                                text: appRow.bundleName
+                                color: T.muted
+                                font.pixelSize: 13
+                                wrapMode: Text.WrapAnywhere
+                                elide: Text.ElideNone
+                            }
                         }
                         AppStatusTag {
                             application: appRow.application

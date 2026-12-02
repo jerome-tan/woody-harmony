@@ -92,7 +92,7 @@ WindowBase {
     Rectangle {
         id: sidebar
         objectName: "sidebar"
-        width: appWindow.width < 1000 ? 160 : 180
+        width: 180
         height: parent.height
         color: T.chrome
         Rectangle {
@@ -101,9 +101,63 @@ WindowBase {
             height: parent.height
             color: T.border
         }
+        Item {
+            id: sidebarBrand
+            objectName: "sidebarBrand"
+            // Windows already has the logo and app name in its custom titlebar.
+            visible: !appWindow.windowsChrome
+            x: 12
+            y: 14
+            width: sidebar.width - 24
+            height: 48
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 10
+                Image {
+                    id: sidebarLogo
+                    objectName: "sidebarLogo"
+                    width: 40
+                    height: 40
+                    source: "qrc:/assets/icon-win.png"
+                    sourceSize.width: 80
+                    sourceSize.height: 80
+                    fillMode: Image.PreserveAspectFit
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 1
+                    WText {
+                        objectName: "appBrandName"
+                        text: "Woody"
+                        font.pixelSize: 16
+                        font.weight: Font.Bold
+                        wrapMode: Text.NoWrap
+                        elide: Text.ElideNone
+                    }
+                    WText {
+                        objectName: "appBrandVersion"
+                        text: "v" + buildInfo.version
+                        font.pixelSize: 11
+                        color: T.muted
+                    }
+                }
+            }
+        }
+        Rectangle {
+            objectName: "sidebarBrandDivider"
+            visible: sidebarBrand.visible
+            x: 12
+            y: sidebarBrand.y + sidebarBrand.height + 8
+            width: sidebar.width - 24
+            height: 1
+            color: T.border
+            opacity: .65
+        }
         Column {
             x: 12
-            y: 24
+            y: sidebarBrand.visible ? sidebarBrand.y + sidebarBrand.height + 16 : 24
             width: parent.width - 24
             spacing: 8
             WText {

@@ -19,6 +19,7 @@ def main():
     def add(name,**kwargs):steps.append(dict(name=name,**kwargs))
     add('main window',delay=700,eval='qa.activateApp();qa.nativePointer=true;root.raise();root.requestActivate();qa.hover(root.bodyItem,2,2)',wait='root.active',screenshot='main.png')
     add('main is centered',eval='var placement=qa.windowPlacement(root);qa.print(JSON.stringify(placement))',assert_='(placement.insideAvailableArea && Math.abs(placement.centerErrorX)<=2 && Math.abs(placement.centerErrorY)<=2) || (()=>{throw new Error(JSON.stringify(placement));})()')
+    add('sidebar brand',assert_='root.windowsChrome || (qa.find(root,"appBrandName")!==null && qa.find(root,"appBrandName").text==="Woody" && qa.find(root,"appBrandName").width>=qa.find(root,"appBrandName").implicitWidth && qa.find(root,"appBrandVersion").text.indexOf("v")===0 && qa.find(root,"sidebarBrandDivider")!==null && qa.find(root,"sidebarBrandDivider").visible)')
     # Synthetic QMouseEvents bypass WM_NCHITTEST and cannot prove Windows
     # titlebar behavior. These gestures use SendInput on the native desktop.
     if sys.platform == 'win32':
@@ -226,6 +227,7 @@ def main():
         add('restore application before picker tests',eval='backend.selectApp("com.example.woodyqa")')
         add('application picker',eval='qa.click(qa.find(root,"appPicker"),-1,-1)',wait='qa.find(root,"appDialog").opened')
         add('search application by package',eval='qa.find(root,"appSearch").text="stopped"',assert_='qa.find(root,"appList").count===1',screenshot='app-picker.png')
+        add('search application by name',eval='qa.find(root,"appSearch").text="已停止"',assert_='qa.find(root,"appList").count===1 && qa.find(root,"appLabel-com.example.stopped").text==="已停止应用"')
         add('cancel pending app selection',eval='qa.click(qa.find(root,"app-com.example.stopped"),-1,-1);qa.click(qa.find(qa.find(root,"appDialog"),"dialogCancel"),-1,-1)',assert_='qa.find(root,"targetPicker").selectedBundle==="com.example.woodyqa"')
         add('choose stopped application',eval='qa.click(qa.find(root,"appPicker"),-1,-1)',wait='qa.find(root,"appDialog").opened')
         add('confirm stopped application',eval='qa.click(qa.find(root,"app-com.example.stopped"),-1,-1);qa.click(qa.find(qa.find(root,"appDialog"),"dialogAccept"),-1,-1)',wait='backend.selectedBundle==="com.example.stopped"',assert_='qa.find(root,"appPicker").text==="com.example.stopped" && !qa.find(root,"selectedAppStatus").running',screenshot='app-not-running.png')

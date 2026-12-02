@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFileInfo>
+#include <QHash>
 #include <QJsonDocument>
 #include <QProcess>
 #include <QRegularExpression>
@@ -238,6 +239,29 @@ QJsonObject HdcClient::deviceInfo() const {
 
 QJsonArray HdcClient::apps() const {
   const auto output = shell("bm dump -a", 40000);
+  // Labels are optional: bm only gained "-l" in API 20. Keep the bundle list
+  // authoritative and fall back to bundle names when labels are unavailable.
+  QHash<QString, QString> labels;
+  try {
+    const auto labelOutput = shell("bm dump -a -l", 15000).toUtf8();
+    const auto begin = labelOutput.indexOf('[');
+    const auto end = labelOutput.lastIndexOf(']');
+    if (begin >= 0 && end > begin) {
+      const auto entries = QJsonDocument::fromJson(
+          labelOutput.mid(begin, end - begin + 1)).array();
+      for (const auto &entry : entries) {
+        const auto object = entry.toObject();
+        const auto bundle = object["bundleName"].toString();
+        const auto label = object["label"].toString().trimmed();
+        if (!bundle.isEmpty() && !label.isEmpty() &&
+            !label.startsWith("$string:"))
+          labels.insert(bundle, label);
+      }
+    }
+  } catch (const std::exception &) {
+    if (cancelled && cancelled->load())
+      throw;
+  }
   QList<QJsonObject> apps;
   QSet<QString> seen;
   const auto add = [&](const QString &bundle) {
@@ -245,7 +269,7 @@ QJsonArray HdcClient::apps() const {
       return;
     seen.insert(bundle);
     apps.append({{"bundleName", bundle},
-                 {"label", bundle},
+                 {"label", labels.value(bundle, bundle)},
                  {"pid", QJsonValue::Null}});
   };
   static const QRegularExpression kv(

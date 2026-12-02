@@ -1,6 +1,7 @@
 #include "Backend.h"
 #include "ReportStore.h"
 #include <QFile>
+#include <QHash>
 #include <QTemporaryDir>
 #include <QtTest>
 #include <cstdio>
@@ -342,6 +343,19 @@ private slots:
     backend->initialize();
     QTRY_COMPARE_WITH_TIMEOUT(backend->apps().size(), 2, 20000);
     QCOMPARE(backend->selectedBundle(), QString("com.example.stopped"));
+    const QHash<QString, QString> labels{{"com.example.woodyqa", "Woody QA"},
+                                         {"com.example.stopped", "已停止应用"}};
+    for (const auto &entry : backend->apps()) {
+      const auto app = entry.toMap();
+      QCOMPARE(app["label"].toString(),
+               labels.value(app["bundleName"].toString()));
+    }
+  }
+  void appLabelsFallBackToBundleNames() {
+    state({{"pid", 2411}, {"labelsOutput", "error: label not supported"}});
+    backend->refreshApps();
+    QTRY_VERIFY_WITH_TIMEOUT(!backend->loadingApps(), 15000);
+    QCOMPARE(backend->apps().size(), 2);
     for (const auto &entry : backend->apps()) {
       const auto app = entry.toMap();
       QCOMPARE(app["label"].toString(), app["bundleName"].toString());
