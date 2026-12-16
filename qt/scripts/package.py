@@ -28,6 +28,8 @@ def mac_package(args, staging, output, prefix):
     app = staging/'Woody.app'
     shutil.copytree(args.build/'qt/Woody.app', app, symlinks=True)
     shutil.copy2(args.build/'qt/woody_updater', app/'Contents/MacOS/woody_updater')
+    # Agent-facing CLI ships inside the bundle next to the GUI executable.
+    shutil.copy2(args.build/'qt/woody-cli', app/'Contents/MacOS/woody-cli')
     run([args.qt/'bin/macdeployqt', app, '-qmldir='+str(ROOT/'qt/qml'), '-always-overwrite', '-no-codesign'])
     copy_notices(app/'Contents/Resources')
     # Official macOS SDKs are Universal. Each artifact contains its advertised architecture only.
@@ -73,6 +75,10 @@ def windows_package(args, staging, output, prefix):
     if not source.exists():source=args.build/'qt/Woody.exe'
     shutil.copy2(source,folder/'Woody.exe')
     shutil.copy2(source.with_name('woody_updater.exe'),folder/'woody_updater.exe')
+    # Agent-facing CLI ships next to the GUI executable.
+    cli_source=args.build/'qt/Release/woody-cli.exe'
+    if not cli_source.exists():cli_source=args.build/'qt/woody-cli.exe'
+    shutil.copy2(cli_source,folder/'woody-cli.exe')
     run([args.qt/'bin/windeployqt.exe','--release','--no-compiler-runtime','--no-translations','--qmldir',ROOT/'qt/qml',folder/'Woody.exe'])
     # App-local CRT makes the ZIP usable on clean Windows without running a redistributable installer.
     vswhere=Path(os.environ.get('ProgramFiles(x86)',r'C:\Program Files (x86)'))/'Microsoft Visual Studio/Installer/vswhere.exe'

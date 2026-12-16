@@ -158,6 +158,31 @@ void Backend::requestQuit() { shutdown(false); }
 
 void Backend::requestQuitSaving() { shutdown(true); }
 
+void Backend::setHeadless(bool value) { mHeadless = value; }
+
+void Backend::setHdc(const QString &path) {
+  const auto value = path.trimmed();
+  if (mHdc == value)
+    return;
+  mHdc = value;
+  emit settingsChanged();
+}
+
+void Backend::setTargetDevice(const QString &target) {
+  if (mActive || mSnapshotting) {
+    emit error(QStringLiteral("请先结束当前采集再切换设备"));
+    return;
+  }
+  cancelAppStatusQuery();
+  mTarget = target;
+  mDevice = {};
+  mApps = {};
+  mSelectedBundle = mSettings["selectedApps"].toObject()[target].toString();
+  emit deviceChanged();
+  emit selectedBundleChanged();
+  emit appsChanged();
+}
+
 void Backend::shutdown(bool save) {
   mQuitting = true;
   cancelAppStatusQuery();
@@ -974,8 +999,8 @@ void Backend::finish(bool automatic) {
         emit samplingFinished(persist, directory, automatic);
         // A saved monitoring session still opens its report, but the main
         // window stays on the monitoring page.
-        if (!mQuitting && (persist || saveWatch) && !directory.isEmpty() &&
-            problem.isEmpty())
+        if (!mQuitting && !mHeadless && (persist || saveWatch) &&
+            !directory.isEmpty() && problem.isEmpty())
           openReport(directory);
       });
 }
@@ -1090,7 +1115,9 @@ void Backend::takeSnapshot(const QString &bundle, const QString &label,
           emit notification(QStringLiteral("快照已保存，smaps 未成功采集：") +
                             result["warning"].toString());
         refreshRecords();
-        if (!mQuitting)
+        emit snapshotFinished(result["directory"].toString(),
+                              result["warning"].toString());
+        if (!mQuitting && !mHeadless)
           openReport(result["directory"].toString());
       });
 }

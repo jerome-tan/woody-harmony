@@ -124,6 +124,23 @@ macOS 打开 DMG 后，将左侧 Woody 拖到右侧 Applications 文件夹，复
 
 主窗口、报告窗口和对比窗口使用统一的单行顶栏。macOS 保留左上角系统按钮和屏幕顶部菜单；Windows 在顶栏左侧显示 logo、应用名和 Help 菜单（`Alt+H`），右侧保留系统最小化、最大化、关闭按钮。Help 提供「关于 Woody」。Windows 支持 `Ctrl+W` 关闭当前窗口、`Ctrl+M` 最小化、`Ctrl+Q` 退出应用。
 
+## 命令行（Agent 调用）
+
+`woody-cli` 是随应用包分发的命令行接口，Agent 可直接调用完成设备/应用发现、内存快照、内存录制与报告查询对比，无需操作 GUI。采集的报告与 GUI 完全互通（默认保存在 `~/.woody/reports`，可直接在「报告库」查看）。
+
+打包后路径：macOS 为 `Woody.app/Contents/MacOS/woody-cli`，Windows 为程序目录内 `woody-cli.exe`。推荐一次性接入 PATH（macOS）：`ln -s /Applications/Woody.app/Contents/MacOS/woody-cli /usr/local/bin/woody-cli`。
+
+```bash
+woody-cli devices                          # 列出设备
+woody-cli snapshot com.example.app --smaps # 内存快照（含 smaps 原文）
+woody-cli record com.example.app --duration 60   # 录制 60 秒趋势
+woody-cli reports --type snapshot          # 列出报告
+woody-cli compare <报告A> <报告B> --align peak   # 对比报告
+woody-cli schema                           # 机器可读命令规范
+```
+
+stdout 输出 JSON 信封（`{"ok":true,"schema":"woody-cli/1","data":…}`），退出码：0 成功、2 参数错误、3 目标不可用、4 hdc/采集失败、5 报告无效、130 超时或中断。Agent 使用指南见仓库根 `AGENTS.md`，完整设计见 [docs/cli.md](docs/cli.md)。
+
 ## 数据保存
 
 默认保存到用户主目录下的 `.woody/reports/`，可在「设置」中修改输出目录。

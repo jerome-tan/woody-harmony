@@ -29,6 +29,11 @@ if(BUILD_TESTING)
     # Keep a file log as well: Windows runners can discard Qt's console output.
     add_test(NAME woody_backend COMMAND woody_backend_test -v1
         -o backend-test.txt,txt -o -,txt)
+    qt_add_executable(woody_cli_test tests/CliTest.cpp)
+    target_link_libraries(woody_cli_test PRIVATE woody_core Qt6::Test)
+    add_dependencies(woody_cli_test woody_fake_hdc woody_cli)
+    add_test(NAME woody_cli COMMAND woody_cli_test -v1
+        -o cli-test.txt,txt -o -,txt)
     qt_add_executable(woody_image_test tests/ComparisonImageTest.cpp
         src/ComparisonImageExporter.cpp src/ComparisonImageExporter.h
         src/MemoryPlot.cpp src/MemoryPlot.h)
@@ -40,8 +45,8 @@ if(BUILD_TESTING)
         target_compile_options(woody_image_test PRIVATE /utf-8)
         # qt_standard_project_setup defaults to GUI executables on Windows.
         # CTest needs console test runners to capture QTest failure diagnostics.
-        set_target_properties(woody_core_test woody_backend_test woody_image_test
-            woody_plot_test PROPERTIES WIN32_EXECUTABLE FALSE)
+        set_target_properties(woody_core_test woody_backend_test woody_cli_test
+            woody_image_test woody_plot_test PROPERTIES WIN32_EXECUTABLE FALSE)
     endif()
     add_test(NAME woody_image COMMAND woody_image_test)
     set_tests_properties(woody_image PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -126,6 +131,20 @@ else()
     endif()
 endif()
 install(TARGETS Woody BUNDLE DESTINATION . RUNTIME DESTINATION .)
+
+# Agent-facing command-line interface. Ships inside the app package (macOS
+# Contents/MacOS, Windows program directory) and shares woody_core with the GUI.
+add_executable(woody_cli src/Cli.cpp src/cli/CliRunner.cpp src/cli/CliRunner.h)
+target_link_libraries(woody_cli PRIVATE woody_core Qt6::Core Qt6::Concurrent Qt6::Network)
+target_compile_definitions(woody_cli PRIVATE
+    WOODY_VERSION="${PROJECT_VERSION}" WOODY_COMMIT="${WOODY_COMMIT}" WOODY_BUILD_DATE="${WOODY_BUILD_DATE}")
+set_target_properties(woody_cli PROPERTIES OUTPUT_NAME "woody-cli")
+if(WIN32)
+    # Console subsystem so agents can capture stdout.
+    set_target_properties(woody_cli PROPERTIES WIN32_EXECUTABLE FALSE)
+    target_compile_options(woody_cli PRIVATE /utf-8)
+endif()
+
 if(WIN32)
     install(TARGETS woody_updater RUNTIME DESTINATION .)
     configure_file(resources/app.rc.in app.rc @ONLY)

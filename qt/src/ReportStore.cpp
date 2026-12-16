@@ -88,6 +88,10 @@ QJsonArray ReportStore::list(const QString &root) {
            QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks)) {
     try {
       auto meta = readObject(entry.absoluteFilePath() + "/meta.json");
+      // Recordings do not write an explicit type; expose the normalized kind
+      // so consumers (GUI list and woody-cli reports) do not re-default it.
+      if (!meta.contains("type"))
+        meta["type"] = "trend";
       meta["sessionDir"] = entry.absoluteFilePath();
       records.append(meta);
     } catch (const std::exception &) {

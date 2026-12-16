@@ -59,6 +59,12 @@ public:
   Q_INVOKABLE void requestQuit();
   Q_INVOKABLE void requestQuitSaving();
   Q_INVOKABLE void requestInteractiveQuit() { emit quitRequested(); }
+  // Headless mode (woody-cli): capture completion never opens report windows.
+  Q_INVOKABLE void setHeadless(bool value);
+  // Set the hdc binary in memory without persisting or starting discovery.
+  Q_INVOKABLE void setHdc(const QString &path);
+  // Set only the target device, without the GUI discovery/app refresh work.
+  Q_INVOKABLE void setTargetDevice(const QString &target);
   Q_INVOKABLE void cancelSnapshot();
   Q_INVOKABLE void prepareWindow(QObject *window);
   Q_INVOKABLE void showWindowCentered(QObject *window, QObject *screenReference = nullptr);
@@ -118,6 +124,7 @@ signals:
   void samplingStarted(bool persist);
   void samplingFinished(bool persist, const QString &directory,
                         bool autoStopped);
+  void snapshotFinished(const QString &directory, const QString &warning);
   void quitReady();
   void quitRequested();
 
@@ -172,6 +179,7 @@ private:
        mStopping = false;
   bool mPersist = false, mSnapshotting = false, mDiscovering = false,
        mLoadingApps = false;
+  bool mHeadless = false;
   bool mSaveWatch = false;
   bool mDiscoveryInFlight = false;
   bool mQuitting = false;

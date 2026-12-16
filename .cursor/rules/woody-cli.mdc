@@ -1,0 +1,5 @@
+---
+description: woody-cli 是 Woody（HarmonyOS 内存分析工具）的命令行接口。内存采集/报告任务先读仓库根 AGENTS.md，再执行 `woody-cli schema` 与 `woody-cli <子命令> --help` 获取命令与选项。约束：不要启动 GUI、不要用 --sessions-dir 分散报告、长采集带 --timeout-ms、同一应用不要并发采集。
+globs: ["**/*"]
+---
+遵循仓库根 AGENTS.md 中 woody-cli 的用法与约束。
