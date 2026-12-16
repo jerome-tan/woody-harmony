@@ -81,7 +81,7 @@ ScrollView {
             objectName: "storageCard"
             Layout.fillWidth: true
             Layout.maximumWidth: 840
-            implicitHeight: (root.compact ? 248 : 204) + root.extraDirs.length * 44
+            implicitHeight: (root.compact ? 238 : 190) + root.extraDirs.length * 44
             title: "报告存储"
             headerColor: T.sectionHeader
             ColumnLayout {
@@ -189,7 +189,7 @@ ScrollView {
             Layout.fillWidth: true
             Layout.maximumWidth: 840
             property bool linkHintVisible: Qt.platform.os !== "windows" && backend.cliLinkExists && !root.linkOnPath
-            implicitHeight: (root.compact ? 180 : 150) + (linkHintVisible ? 40 : 0)
+            implicitHeight: (root.compact ? 150 : 142) + (linkHintVisible ? 40 : 0)
             title: "命令行 (Agent)"
             headerColor: T.sectionHeader
             ColumnLayout {
@@ -261,9 +261,10 @@ ScrollView {
             }
         }
         WCard {
+            objectName: "deviceCard"
             Layout.fillWidth: true
             Layout.maximumWidth: 840
-            implicitHeight: root.compact ? 266 : 222
+            implicitHeight: root.compact ? 258 : 211
             title: "设备工具"
             headerColor: T.sectionHeader
             Column {
@@ -329,9 +330,10 @@ ScrollView {
             }
         }
         WCard {
+            objectName: "displayCard"
             Layout.fillWidth: true
             Layout.maximumWidth: 840
-            implicitHeight: 104
+            implicitHeight: root.compact ? 140 : 125
             title: "内存显示"
             headerColor: T.sectionHeader
             Column {
@@ -353,6 +355,7 @@ ScrollView {
             }
         }
         WCard {
+            objectName: "updateCard"
             Layout.fillWidth: true
             Layout.maximumWidth: 840
             implicitHeight: 112
