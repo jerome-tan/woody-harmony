@@ -664,7 +664,8 @@ void Backend::requestAppDebugMode(const QString &bundle) {
 }
 
 void Backend::refreshRecords() {
-  run([directory = root()] { return ReportStore::list(directory); },
+  const auto roots = reportRoots();
+  run([roots] { return ReportStore::listAll(roots); },
       [this](const QJsonValue &value, const QString &problem) {
         if (!problem.isEmpty()) {
           emit error(problem);
@@ -697,6 +698,41 @@ void Backend::saveSessionsDir(const QString &value) {
   mSettings["sessionsDir"] = value.trimmed();
   saveSettings();
   refreshRecords();
+}
+
+QVariantList Backend::extraSessionsDirs() const {
+  QVariantList result;
+  for (const auto &value : mSettings["sessionsDirs"].toArray())
+    result.append(value.toString());
+  return result;
+}
+
+void Backend::saveExtraSessionsDirs(const QStringList &dirs) {
+  QStringList normalized;
+  QSet<QString> seen;
+  const auto primary = QDir(root()).absolutePath();
+  for (const auto &raw : dirs) {
+    const auto dir = QDir(raw.trimmed()).absolutePath();
+    if (dir.isEmpty() || dir == primary || seen.contains(dir))
+      continue;
+    seen.insert(dir);
+    normalized.append(dir);
+  }
+  mSettings["sessionsDirs"] = QJsonArray::fromStringList(normalized);
+  saveSettings();
+  refreshRecords();
+}
+
+// Primary output directory plus any additional report-library directories.
+QStringList Backend::reportRoots() const {
+  QStringList roots{root()};
+  const auto primary = QDir(root()).absolutePath();
+  for (const auto &value : extraSessionsDirs()) {
+    const auto dir = value.toString();
+    if (QDir(dir).absolutePath() != primary)
+      roots.append(dir);
+  }
+  return roots;
 }
 
 void Backend::state(const QString &value, const QString &message,

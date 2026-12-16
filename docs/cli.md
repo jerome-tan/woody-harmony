@@ -113,7 +113,7 @@ woody-cli [全局选项] <子命令> [子命令选项]
 | `device-info` | 设备型号/系统/API/内存/分辨率 | `--device` |
 | `snapshot <bundle>` | 拍摄内存快照并落盘报告 | `--label`、`--task-name`、`--ashmem`、`--dmabuf`、`--gpu`、`--smaps` |
 | `record <bundle>` | 按间隔采样并录制为报告（应用未启动时等待启动） | `--duration <sec>`（必填）、`--interval-ms`、`--label`、`--task-name`、`--ashmem`、`--dmabuf`、`--gpu` |
-| `reports` | 列出报告 `[{id,type,bundleName,taskName,startedAt,sampleCount,sessionDir}]` | `--dir`、`--type snapshot\|recording` |
+| `reports` | 列出报告 `[{id,type,bundleName,taskName,startedAt,sampleCount,sessionDir}]`；聚合设置中配置的全部报告目录（`roots`） | `--dir`、`--type snapshot\|recording` |
 | `report show <dir>` | 单份报告详情（meta + 统计 + 可选样本/快照分类） | `--stats`（默认）、`--samples`、`--raw` |
 | `compare <dir1> <dir2> [<dir3> <dir4>]` | 2～4 份报告对比（趋势对齐 + 分类差值） | `--align peak\|start\|end`、`--point <index>` |
 
@@ -178,7 +178,8 @@ woody-cli [全局选项] <子命令> [子命令选项]
 > 并发不安全）。文档中明确此约束。`--sessions-dir` 选项保留，但 **Agent 不应使用**：
 > CLI 默认与 GUI 共用标准报告库 `~/.woody/reports`，采集的报告在 GUI「报告库」中
 > 立即可见；改到别的目录会让报告分散、GUI 报告库看不到。仅限明确需要导出到独立
-> 目录的 CI/脚本场景才设置。
+> 目录的 CI/脚本场景才设置——若报告出现在其他目录，用户可在 Woody「设置 → 报告存储」
+> 添加「其他报告目录」，报告库与 `woody-cli reports` 都会聚合显示。
 
 ## 7. 构建、打包与 CI
 
@@ -265,7 +266,7 @@ woody-cli --hdc "$HOME/Library/Huawei/Sdk/toolchains/hdc" \
 woody-cli record com.example.app --duration 60 \
   --interval-ms 1000 --task-name "Agent 回归基线"
 
-# 报告查询与对比（默认查询标准报告库）
+# 报告查询与对比（默认聚合设置中的所有报告目录）
 woody-cli reports --type recording
 woody-cli compare ~/.woody/reports/com.example.app-20261216-153000 \
   ~/.woody/reports/com.example.app-20261216-154000 --align peak
@@ -401,6 +402,9 @@ schema`/`--help` 自省」，保证与 CLI 同步。仓库级 SKILL.md 可保持
 
 - 报告默认写入标准报告库 `~/.woody/reports`（与 GUI 共用）；`--sessions-dir` 保留但
   Agent 不使用，避免报告分散。
+- 报告可能出现在其他目录时，可在 GUI「设置 → 报告存储」添加「其他报告目录」（只读
+  汇总）；GUI 报告库与 `woody-cli reports` 均通过 `ReportStore::listAll` 聚合这些目录
+  （按目录去重、按 startedAt 倒序），`reports` 输出含 `roots` 字段。
 - `RecordStore::list` 对趋势报告补充默认 `type: "trend"` 字段，方便 GUI 与 CLI 消费。
 - 采集等待采用延迟退出（`QTimer::singleShot(0, …, quit)`），保证完成回调中的结果
   信号（`samplingFinished`/`snapshotFinished`）先于事件循环返回被捕获。

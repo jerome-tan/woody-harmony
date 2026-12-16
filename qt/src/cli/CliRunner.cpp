@@ -371,24 +371,60 @@ QString reportRoot(const GlobalOptions &g) {
   return QDir::homePath() + "/.woody/reports";
 }
 
+// All configured report-library roots: the primary output directory plus any
+// additional directories saved in Woody settings (read-only aggregation).
+QStringList reportRoots(const GlobalOptions &g) {
+  QStringList roots{reportRoot(g)};
+  if (!g.sessionsDir.isEmpty())
+    return roots;
+  const auto profile = g.profile.isEmpty()
+                           ? QStandardPaths::writableLocation(
+                                 QStandardPaths::AppDataLocation)
+                           : g.profile;
+  try {
+    const auto settings =
+        ReportStore::readObject(profile + "/settings.json");
+    for (const auto &value : settings["sessionsDirs"].toArray()) {
+      const auto dir = value.toString().trimmed();
+      if (!dir.isEmpty() && !roots.contains(dir))
+        roots.append(dir);
+    }
+  } catch (const std::exception &) {
+  }
+  return roots;
+}
+
 int runReports(const GlobalOptions &g, QTextStream &out) {
   const auto filter = g.type;
   if (!filter.isEmpty() && filter != "snapshot" && filter != "recording")
     fail(Usage, QStringLiteral("--type 只能是 snapshot 或 recording"));
-  const auto root = g.dir.isEmpty() ? reportRoot(g) : g.dir;
-  QJsonArray records;
-  for (const auto &entry : ReportStore::list(root)) {
-    const auto object = entry.toObject();
+  QStringList roots;
+  if (!g.dir.isEmpty())
+    roots = {g.dir};
+  else
+    roots = reportRoots(g);
+  const auto appendFiltered = [&](const QJsonObject &object, QJsonArray &into) {
     const auto type = object.value("type").toString("trend");
     if (filter == "snapshot" && type != "snapshot")
-      continue;
+      return;
     if (filter == "recording" && type == "snapshot")
-      continue;
-    records.append(object);
+      return;
+    into.append(object);
+  };
+  QJsonArray records;
+  if (roots.size() == 1) {
+    for (const auto &entry : ReportStore::list(roots.first()))
+      appendFiltered(entry.toObject(), records);
+  } else {
+    for (const auto &entry : ReportStore::listAll(roots))
+      appendFiltered(entry.toObject(), records);
   }
+  QJsonArray rootsJson;
+  for (const auto &root : roots)
+    rootsJson.append(QDir(root).absolutePath());
   return emitSuccess(
       g, out, "reports",
-      QJsonObject{{"root", QDir(root).absolutePath()}, {"reports", records}});
+      QJsonObject{{"roots", rootsJson}, {"reports", records}});
 }
 
 int runReportShow(const GlobalOptions &g, QTextStream &out) {

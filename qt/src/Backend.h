@@ -19,6 +19,9 @@ class Backend : public QObject {
   Q_PROPERTY(QString target READ target NOTIFY deviceChanged)
   Q_PROPERTY(QString hdcPath READ hdcPath NOTIFY settingsChanged)
   Q_PROPERTY(QString sessionsDir READ sessionsDir NOTIFY settingsChanged)
+  // Additional report-library directories shown together with the primary
+  // output directory (read-only views; capture always writes to sessionsDir).
+  Q_PROPERTY(QVariantList extraSessionsDirs READ extraSessionsDirs NOTIFY settingsChanged)
   Q_PROPERTY(QString defaultSessionsDir READ defaultSessionsDir CONSTANT)
   Q_PROPERTY(QVariantMap status READ status NOTIFY statusChanged)
   Q_PROPERTY(bool sampling READ sampling NOTIFY statusChanged)
@@ -42,6 +45,7 @@ public:
   QString target() const { return mTarget; }
   QString hdcPath() const { return mHdc; }
   QString sessionsDir() const { return mSettings["sessionsDir"].toString(); }
+  QVariantList extraSessionsDirs() const;
   QString defaultSessionsDir() const;
   QString profile() const { return mProfile; }
   bool totalIncludesSwap() const { return mTotalIncludesSwap; }
@@ -78,6 +82,8 @@ public:
   Q_INVOKABLE void refreshRecords();
   Q_INVOKABLE void saveHdcPath(const QString &value);
   Q_INVOKABLE void saveSessionsDir(const QString &value);
+  // Replace the additional report-library directories with the given list.
+  Q_INVOKABLE void saveExtraSessionsDirs(const QStringList &dirs);
   Q_INVOKABLE void setTotalIncludesSwap(bool value);
   Q_INVOKABLE void startSampling(const QVariantMap &config,
                                  const QString &bundle, const QString &label,
@@ -146,6 +152,7 @@ private:
   void continueDeviceRefresh(const QJsonArray &devices, bool success);
   void clearDevice();
   QString root() const;
+  QStringList reportRoots() const;
   HdcClient client() const;
   QString mProfile, mHdc, mTarget, mSelectedBundle;
   QJsonObject mSettings, mPreferences, mDevice, mStatus;

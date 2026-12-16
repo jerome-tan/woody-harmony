@@ -62,7 +62,7 @@ macOS 打开 DMG 后，将左侧 Woody 拖到右侧 Applications 文件夹，复
 - **内存录制**：配置采样间隔与时长，默认每秒采样、10 分钟自动结束；保存结构化样本和 hidumper 原文。
 - **内存快照**：定格当前进程内存构成，可附加 ashmem、DMA、GPU 明细，以及单独采集 smaps 原文。
 - **内存口径**：Total 默认显示驻留 PSS，与分类明细一致；可在图表「显示选项」或「设置 → 内存显示」开启 Total 含 SwapPss（HarmonyOS TotalPss 口径）。当前采样点的 SwapPss 数值显示在分类明细中。
-- **报告管理**：加载历史、搜索筛选、重命名、删除、打开目录，并在独立窗口查看报告。
+- **报告管理**：加载历史、搜索筛选、重命名、删除、打开目录，并在独立窗口查看报告。可在「设置 → 报告存储」添加「其他报告目录」（只读汇总，采集仍保存到主目录），报告分散在多个目录时也能统一浏览。
 - **报告对比**：选择 2～4 份同类型报告，按开始、峰值或结束对齐趋势，也可比较选定采样点和快照分类差异。
 
 ## 软件界面
@@ -134,7 +134,7 @@ macOS 打开 DMG 后，将左侧 Woody 拖到右侧 Applications 文件夹，复
 woody-cli devices                          # 列出设备
 woody-cli snapshot com.example.app --smaps # 内存快照（含 smaps 原文）
 woody-cli record com.example.app --duration 60   # 录制 60 秒趋势
-woody-cli reports --type snapshot          # 列出报告
+woody-cli reports --type snapshot          # 列出报告（聚合设置中的所有报告目录）
 woody-cli compare <报告A> <报告B> --align peak   # 对比报告
 woody-cli schema                           # 机器可读命令规范
 ```
@@ -143,7 +143,7 @@ stdout 输出 JSON 信封（`{"ok":true,"schema":"woody-cli/1","data":…}`）�
 
 ## 数据保存
 
-默认保存到用户主目录下的 `.woody/reports/`，可在「设置」中修改输出目录。
+默认保存到用户主目录下的 `.woody/reports/`，可在「设置」中修改输出目录。采集始终写入「保存目录」；若报告也出现在其他目录（例如命令行或 CI 产出的目录），可在「设置 → 报告存储」添加「其他报告目录」，它们会以只读方式汇总到报告库，一起浏览、对比与删除。
 
 | 类型 | 内容 |
 | --- | --- |

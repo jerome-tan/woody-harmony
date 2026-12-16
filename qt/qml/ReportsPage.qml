@@ -231,6 +231,16 @@ ColumnLayout {
                     }
                 },
                 {
+                    key: "sessionDir",
+                    hidden: true,
+                    title: "所在目录",
+                    width: 300,
+                    sortable: false,
+                    format: function (v) {
+                        return v || "—";
+                    }
+                },
+                {
                     key: "actions",
                     title: "操作",
                     lockedRight: true,

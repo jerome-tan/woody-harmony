@@ -8,10 +8,12 @@ ScrollView {
     id: root
     objectName: "settingsPage"
     property string selectedDirectory: backend.sessionsDir
+    property var extraDirs: []
     property bool automatic: backend.hdcPath.length === 0
     property bool automaticUpdates: updater.automatic
     property bool pathValid: automatic || backend.toolPathExists(hdc.text)
     readonly property bool compact: width < 660
+    Component.onCompleted: root.extraDirs = backend.extraSessionsDirs.slice()
     clip: true
     ColumnLayout {
         width: root.availableWidth
@@ -24,41 +26,93 @@ ScrollView {
         WCard {
             Layout.fillWidth: true
             Layout.maximumWidth: 840
-            implicitHeight: root.compact ? 174 : 130
+            implicitHeight: (root.compact ? 320 : 268) + root.extraDirs.length * 44
             title: "报告存储"
             headerColor: T.sectionHeader
-            GridLayout {
+            ColumnLayout {
                 anchors.fill: parent
-                columns: root.compact ? 2 : 3
-                columnSpacing: 12
-                rowSpacing: 12
-                WText {
-                    text: "保存目录"
-                    Layout.preferredWidth: 72
-                }
-                WField {
+                spacing: 12
+                GridLayout {
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    text: root.selectedDirectory || backend.defaultSessionsDir
-                    readOnly: true
+                    columns: root.compact ? 2 : 3
+                    columnSpacing: 12
+                    rowSpacing: 12
+                    WText {
+                        text: "保存目录"
+                        Layout.preferredWidth: 72
+                    }
+                    WField {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        text: root.selectedDirectory || backend.defaultSessionsDir
+                        readOnly: true
+                    }
+                    RowLayout {
+                        Layout.columnSpan: root.compact ? 2 : 1
+                        Layout.alignment: Qt.AlignRight
+                        spacing: 12
+                        WButton {
+                            text: "浏览…"
+                            onClicked: choose.open()
+                        }
+                        WButton {
+                            objectName: "openReportsDirectory"
+                            text: "打开目录"
+                            onClicked: backend.revealPath(root.selectedDirectory || backend.defaultSessionsDir)
+                        }
+                        WButton {
+                            text: "恢复默认"
+                            onClicked: root.selectedDirectory = ""
+                        }
+                    }
+                }
+                WText {
+                    text: "其他报告目录"
+                    color: T.muted
+                    font.pixelSize: 12
+                }
+                Repeater {
+                    model: root.extraDirs
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 12
+                        WField {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            text: modelData
+                            readOnly: true
+                        }
+                        WButton {
+                            text: "打开"
+                            onClicked: backend.revealPath(modelData)
+                        }
+                        WButton {
+                            text: "移除"
+                            onClicked: {
+                                var list = root.extraDirs.slice();
+                                list.splice(index, 1);
+                                root.extraDirs = list;
+                            }
+                        }
+                    }
                 }
                 RowLayout {
-                    Layout.columnSpan: root.compact ? 2 : 1
-                    Layout.alignment: Qt.AlignRight
+                    Layout.fillWidth: true
                     spacing: 12
                     WButton {
-                        text: "浏览…"
-                        onClicked: choose.open()
+                        text: "添加目录…"
+                        onClicked: chooseExtra.open()
                     }
-                    WButton {
-                        objectName: "openReportsDirectory"
-                        text: "打开目录"
-                        onClicked: backend.revealPath(root.selectedDirectory || backend.defaultSessionsDir)
+                    Item {
+                        Layout.fillWidth: true
                     }
-                    WButton {
-                        text: "恢复默认"
-                        onClicked: root.selectedDirectory = ""
-                    }
+                }
+                WText {
+                    Layout.fillWidth: true
+                    text: "这些目录中的报告会一并显示在报告库；采集仍保存到上面的保存目录。"
+                    color: T.muted
+                    font.pixelSize: 12
+                    wrapMode: Text.WordWrap
                 }
             }
         }
@@ -188,6 +242,7 @@ ScrollView {
                 text: "取消更改"
                 onClicked: {
                     root.selectedDirectory = backend.sessionsDir;
+                    root.extraDirs = backend.extraSessionsDirs.slice();
                     hdc.text = backend.hdcPath;
                     root.automatic = !backend.hdcPath.length;
                     root.automaticUpdates = updater.automatic;
@@ -204,6 +259,8 @@ ScrollView {
                         backend.saveHdcPath(path);
                     if (root.selectedDirectory !== backend.sessionsDir)
                         backend.saveSessionsDir(root.selectedDirectory);
+                    if (JSON.stringify(root.extraDirs) !== JSON.stringify(backend.extraSessionsDirs))
+                        backend.saveExtraSessionsDirs(root.extraDirs);
                     updater.automatic = root.automaticUpdates;
                     root.Window.window.notify("设置已保存");
                 }
@@ -217,6 +274,18 @@ ScrollView {
         id: choose
         title: "选择报告存储目录"
         onAccepted: root.selectedDirectory = backend.fromFileUrl(selectedFolder)
+    }
+    FolderDialog {
+        id: chooseExtra
+        title: "添加报告目录"
+        onAccepted: {
+            var path = backend.fromFileUrl(selectedFolder).replace(/\/+$/, "");
+            var primary = (root.selectedDirectory || backend.defaultSessionsDir).replace(/\/+$/, "");
+            var list = root.extraDirs.slice();
+            if (path.length > 0 && path !== primary && list.indexOf(path) < 0)
+                list.push(path);
+            root.extraDirs = list;
+        }
     }
     FileDialog {
         id: toolFile

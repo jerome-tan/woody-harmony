@@ -86,6 +86,22 @@ private slots:
     ReportStore::remove(dir, "");
     QVERIFY(!QDir(dir).exists());
   }
+  void aggregatedReportList() {
+    QTemporaryDir root;
+    const auto rootA = root.path() + "/lib-a", rootB = root.path() + "/lib-b";
+    // Each library root holds report subdirectories with meta.json.
+    ReportStore::writeObject(rootA + "/report-a/meta.json",
+                             {{"id", "a"}, {"startedAt", 1000}, {"type", "snapshot"}});
+    ReportStore::writeObject(rootB + "/report-b/meta.json",
+                             {{"id", "b"}, {"startedAt", 2000}});
+    // Same root listed twice must appear once; records sort by startedAt
+    // descending and recordings gain the normalized "trend" type.
+    const auto all = ReportStore::listAll({rootA, rootB, rootA});
+    QCOMPARE(all.size(), 2);
+    QCOMPARE(all.first().toObject()["id"].toString(), QString("b"));
+    QCOMPARE(all.last().toObject()["type"].toString(), QString("snapshot"));
+    QCOMPARE(all.first().toObject()["type"].toString(), QString("trend"));
+  }
   void totalCanExcludeSwapPss() {
     Report report;
     const auto sample = [](int time, int pss, int swapPss) {

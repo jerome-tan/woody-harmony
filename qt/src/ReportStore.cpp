@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QJsonDocument>
 #include <QMutex>
 #include <QSaveFile>
@@ -102,6 +103,33 @@ QJsonArray ReportStore::list(const QString &root) {
                      return a.value("startedAt").toDouble() >
                             b.value("startedAt").toDouble();
                    });
+  QJsonArray result;
+  for (const auto &record : records)
+    result.append(record);
+  return result;
+}
+
+QJsonArray ReportStore::listAll(const QStringList &roots) {
+  QHash<QString, QJsonObject> byDirectory;
+  QStringList order;
+  for (const auto &root : roots) {
+    for (const auto &entry : list(root)) {
+      const auto object = entry.toObject();
+      const auto directory = object["sessionDir"].toString();
+      const auto canonical = QFileInfo(directory).canonicalFilePath();
+      const auto key = canonical.isEmpty() ? directory : canonical;
+      if (!byDirectory.contains(key)) {
+        byDirectory.insert(key, object);
+        order.append(key);
+      }
+    }
+  }
+  QList<QJsonObject> records;
+  for (const auto &key : order)
+    records.append(byDirectory.value(key));
+  std::stable_sort(records.begin(), records.end(), [](const auto &a, const auto &b) {
+    return a.value("startedAt").toDouble() > b.value("startedAt").toDouble();
+  });
   QJsonArray result;
   for (const auto &record : records)
     result.append(record);

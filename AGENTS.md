@@ -33,7 +33,7 @@ woody-cli devices                          # 列出设备（无设备时退出�
 woody-cli apps --device <target>           # 已安装应用
 woody-cli snapshot com.example.app --smaps # 快照 + smaps 原文
 woody-cli record com.example.app --duration 60 --interval-ms 1000
-woody-cli reports --type snapshot          # 列出报告（默认标准报告库）
+woody-cli reports --type snapshot          # 列出报告（聚合设置中的所有报告目录）
 woody-cli report show <报告目录>
 woody-cli compare <报告A> <报告B> --align peak
 woody-cli schema                           # 机器可读的完整命令规范

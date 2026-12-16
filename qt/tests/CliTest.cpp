@@ -222,6 +222,45 @@ private slots:
     QCOMPARE(metrics.first().toObject()["name"].toString(), QString("Total"));
   }
 
+  void reportsAcrossDirectories() {
+    const auto extra = directory.path() + "/case-" + QString::number(testInstance) + "/extra";
+    QDir().mkpath(extra);
+    // Configure the primary library plus one additional report directory.
+    QFile settings(profile + "/settings.json");
+    QVERIFY(settings.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    settings.write(QJsonDocument(QJsonObject{
+                       {"hdcPath", fakeHdc()},
+                       {"sessionsDir", reports},
+                       {"sessionsDirs", QJsonArray{extra}}})
+                       .toJson());
+    settings.close();
+    // One report in the primary directory, one manual report in the extra one.
+    QCOMPARE(run(base() + QStringList{"snapshot", "com.example.woodyqa"})
+                 .exitCode,
+             0);
+    const auto extraReport = extra + "/manual-trend";
+    QDir().mkpath(extraReport);
+    QFile meta(extraReport + "/meta.json");
+    QVERIFY(meta.open(QIODevice::WriteOnly));
+    meta.write(QJsonDocument(QJsonObject{{"id", "manual-trend"},
+                                         {"startedAt", 4102444800000.0},
+                                         {"bundleName", "com.example.manual"},
+                                         {"sampleCount", 0}})
+                   .toJson());
+    meta.close();
+    // reports without --sessions-dir aggregates every configured library root.
+    const auto result =
+        run({"--hdc", fakeHdc(), "--profile", profile, "reports"});
+    QCOMPARE(result.exitCode, 0);
+    const auto data = result.json["data"].toObject();
+    const auto roots = data["roots"].toArray();
+    const auto records = data["reports"].toArray();
+    QCOMPARE(roots.size(), 2);
+    QCOMPARE(records.size(), 2);
+    QVERIFY(records.first().toObject()["id"].toString() ==
+                QString("manual-trend"));
+  }
+
   void schema() {
     const auto result = run(base() + QStringList{"schema"});
     QCOMPARE(result.exitCode, 0);
