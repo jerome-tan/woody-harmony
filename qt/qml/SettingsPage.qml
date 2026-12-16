@@ -24,9 +24,11 @@ ScrollView {
             font.weight: Font.DemiBold
         }
         WCard {
+            id: storageCard
+            objectName: "storageCard"
             Layout.fillWidth: true
             Layout.maximumWidth: 840
-            implicitHeight: (root.compact ? 320 : 268) + root.extraDirs.length * 44
+            implicitHeight: (root.compact ? 248 : 204) + root.extraDirs.length * 44
             title: "报告存储"
             headerColor: T.sectionHeader
             ColumnLayout {
@@ -38,7 +40,8 @@ ScrollView {
                     columnSpacing: 12
                     rowSpacing: 12
                     WText {
-                        text: "保存目录"
+                        objectName: "defaultDirectoryLabel"
+                        text: "默认目录"
                         Layout.preferredWidth: 72
                     }
                     WField {
@@ -52,7 +55,8 @@ ScrollView {
                         Layout.alignment: Qt.AlignRight
                         spacing: 12
                         WButton {
-                            text: "浏览…"
+                            objectName: "changeReportsDirectory"
+                            text: "修改"
                             onClicked: choose.open()
                         }
                         WButton {
@@ -83,7 +87,7 @@ ScrollView {
                             readOnly: true
                         }
                         WButton {
-                            text: "打开"
+                            text: "打开目录"
                             onClicked: backend.revealPath(modelData)
                         }
                         WButton {
@@ -100,19 +104,13 @@ ScrollView {
                     Layout.fillWidth: true
                     spacing: 12
                     WButton {
+                        objectName: "addReportDirectory"
                         text: "添加目录…"
                         onClicked: chooseExtra.open()
                     }
                     Item {
                         Layout.fillWidth: true
                     }
-                }
-                WText {
-                    Layout.fillWidth: true
-                    text: "这些目录中的报告会一并显示在报告库；采集仍保存到上面的保存目录。"
-                    color: T.muted
-                    font.pixelSize: 12
-                    wrapMode: Text.WordWrap
                 }
             }
         }
