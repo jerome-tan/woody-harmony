@@ -197,7 +197,9 @@ def main():
     add('minimum main screenshot',delay=300,screenshot='main-minimum.png')
     add('restore main size',eval='root.width=1280;root.height=820')
     add('open Windows Help',eval='if(root.windowsChrome) qa.click(qa.find(root,"helpButton"),-1,-1)',wait='!root.windowsChrome || qa.find(root,"helpMenu").opened')
-    add('about dialog',eval='if(root.windowsChrome) {qa.key(root,16777237);qa.key(root,16777237);qa.key(root,16777220);} else {qa.print(JSON.stringify(qa.nativeMenuEntries())); if(!qa.triggerNativeMenu("Help/关于 Woody") && !qa.triggerNativeMenu("Apple/关于 Woody")) {var about=qa.find(root,"aboutDialog"); if(!about) throw new Error("About dialog is missing"); about.open();}}',wait='qa.find(root,"aboutDialog").opened',assert_='/构建日期：\\d{4}-\\d{2}-\\d{2}/.test(qa.find(root,"aboutDialog").versionText)',screenshot='about.png')
+    # Down selects each Help item in order; the count must match the number of
+    # Help menu entries (检查更新, 命令行 (Agent), 关于 Woody).
+    add('about dialog',eval='if(root.windowsChrome) {qa.key(root,16777237);qa.key(root,16777237);qa.key(root,16777237);qa.key(root,16777220);} else {qa.print(JSON.stringify(qa.nativeMenuEntries())); if(!qa.triggerNativeMenu("Help/关于 Woody") && !qa.triggerNativeMenu("Apple/关于 Woody")) {var about=qa.find(root,"aboutDialog"); if(!about) throw new Error("About dialog is missing"); about.open();}}',wait='qa.find(root,"aboutDialog").opened',assert_='/构建日期：\\d{4}-\\d{2}-\\d{2}/.test(qa.find(root,"aboutDialog").versionText)',screenshot='about.png')
     add('close about',eval='qa.click(qa.find(qa.find(root,"aboutDialog"),"dialogDismiss"),-1,-1)',wait='!qa.find(root,"aboutDialog").opened')
     add('update dialog',eval='qa.find(root,"updateDialog").open()',wait='qa.find(root,"updateDialog").opened',screenshot='update-dialog.png')
     add('close update dialog',eval='qa.click(qa.find(qa.find(root,"updateDialog"),"dialogDismiss"),-1,-1)',wait='!qa.find(root,"updateDialog").opened')
