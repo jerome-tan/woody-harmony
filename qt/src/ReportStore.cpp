@@ -109,11 +109,14 @@ QJsonArray ReportStore::list(const QString &root) {
   return result;
 }
 
-QJsonArray ReportStore::listAll(const QStringList &roots) {
+QJsonArray ReportStore::listAll(const QStringList &roots, QJsonObject *counts) {
   QHash<QString, QJsonObject> byDirectory;
   QStringList order;
   for (const auto &root : roots) {
-    for (const auto &entry : list(root)) {
+    const auto entries = list(root);
+    if (counts)
+      (*counts)[QDir(root).absolutePath()] = entries.size();
+    for (const auto &entry : entries) {
       const auto object = entry.toObject();
       const auto directory = object["sessionDir"].toString();
       const auto canonical = QFileInfo(directory).canonicalFilePath();

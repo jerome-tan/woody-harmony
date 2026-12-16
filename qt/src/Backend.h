@@ -33,6 +33,9 @@ class Backend : public QObject {
   Q_PROPERTY(bool loadingApps READ loadingApps NOTIFY loadingAppsChanged)
   Q_PROPERTY(Report *live READ live CONSTANT)
   Q_PROPERTY(QVariantList records READ records NOTIFY recordsChanged)
+  // Report count per configured library directory (absolute path -> int),
+  // refreshed together with records.
+  Q_PROPERTY(QVariantMap reportCounts READ reportCounts NOTIFY recordsChanged)
   Q_PROPERTY(QString profile READ profile CONSTANT)
   Q_PROPERTY(bool totalIncludesSwap READ totalIncludesSwap NOTIFY totalIncludesSwapChanged)
 public:
@@ -57,6 +60,7 @@ public:
   bool loadingApps() const { return mLoadingApps; }
   Report *live() const { return mLive; }
   QVariantList records() const { return mRecords.toVariantList(); }
+  QVariantMap reportCounts() const { return mReportCounts.toVariantMap(); }
 
   Q_INVOKABLE void initialize();
   Q_INVOKABLE bool toolPathExists(const QString &path) const;
@@ -80,6 +84,9 @@ public:
   Q_INVOKABLE void requestAppDebugMode(const QString &bundle);
   Q_INVOKABLE void selectApp(const QString &bundle);
   Q_INVOKABLE void refreshRecords();
+  // Synchronous count of reports directly inside one library directory.
+  // Used by settings when a directory is added before it is saved.
+  Q_INVOKABLE int reportCount(const QString &directory) const;
   Q_INVOKABLE void saveHdcPath(const QString &value);
   Q_INVOKABLE void saveSessionsDir(const QString &value);
   // Replace the additional report-library directories with the given list.
@@ -157,6 +164,7 @@ private:
   QString mProfile, mHdc, mTarget, mSelectedBundle;
   QJsonObject mSettings, mPreferences, mDevice, mStatus;
   QJsonArray mDevices, mApps, mRecords;
+  QJsonObject mReportCounts;
   Report *mLive;
   bool mTotalIncludesSwap = false;
   QTimer mTimer, mDeviceRetryTimer;

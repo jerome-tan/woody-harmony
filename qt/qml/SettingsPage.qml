@@ -9,11 +9,60 @@ ScrollView {
     objectName: "settingsPage"
     property string selectedDirectory: backend.sessionsDir
     property var extraDirs: []
+    property var stagedCounts: ({})
+    property string pendingRemove: ""
     property bool automatic: backend.hdcPath.length === 0
     property bool automaticUpdates: updater.automatic
     property bool pathValid: automatic || backend.toolPathExists(hdc.text)
     readonly property bool compact: width < 660
-    Component.onCompleted: root.extraDirs = backend.extraSessionsDirs.slice()
+    function directoryKey(path) {
+        return String(path || "").replace(/\/+$/, "");
+    }
+    function countFor(path) {
+        var key = root.directoryKey(path);
+        if (!key)
+            return 0;
+        var live = backend.reportCounts[key];
+        if (live !== undefined)
+            return live;
+        return root.stagedCounts[key] !== undefined ? root.stagedCounts[key] : 0;
+    }
+    function rememberCount(path) {
+        var key = root.directoryKey(path);
+        if (!key)
+            return;
+        var counts = Object.assign({}, root.stagedCounts);
+        counts[key] = backend.reportCount(path);
+        root.stagedCounts = counts;
+    }
+    function removeExtra(path) {
+        var list = root.extraDirs.slice();
+        list.splice(list.indexOf(path), 1);
+        root.extraDirs = list;
+        var counts = Object.assign({}, root.stagedCounts);
+        delete counts[root.directoryKey(path)];
+        root.stagedCounts = counts;
+    }
+    function requestRemove(path) {
+        if (root.countFor(path) > 0) {
+            root.pendingRemove = path;
+            removeDirDialog.open();
+        } else {
+            root.removeExtra(path);
+        }
+    }
+    Component.onCompleted: {
+        root.extraDirs = backend.extraSessionsDirs.slice();
+        var counts = ({});
+        var paths = root.extraDirs.slice();
+        paths.push(root.selectedDirectory || backend.defaultSessionsDir);
+        paths.forEach(function (path) {
+            var key = root.directoryKey(path);
+            if (key)
+                counts[key] = backend.reportCount(path);
+        });
+        root.stagedCounts = counts;
+    }
     clip: true
     ColumnLayout {
         width: root.availableWidth
@@ -44,11 +93,23 @@ ScrollView {
                         text: "默认目录"
                         Layout.preferredWidth: 72
                     }
-                    WField {
+                    RowLayout {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
-                        text: root.selectedDirectory || backend.defaultSessionsDir
-                        readOnly: true
+                        spacing: 8
+                        WField {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            text: root.selectedDirectory || backend.defaultSessionsDir
+                            readOnly: true
+                        }
+                        WTag {
+                            objectName: "defaultDirectoryCount"
+                            width: Math.max(22, implicitWidth)
+                            text: String(root.countFor(root.selectedDirectory || backend.defaultSessionsDir))
+                            ink: T.muted
+                            tint: T.chrome
+                        }
                     }
                     RowLayout {
                         Layout.columnSpan: root.compact ? 2 : 1
@@ -86,17 +147,22 @@ ScrollView {
                             text: modelData
                             readOnly: true
                         }
+                        WTag {
+                            objectName: "extraDirectoryCount"
+                            width: Math.max(22, implicitWidth)
+                            text: String(root.countFor(modelData))
+                            ink: T.muted
+                            tint: T.chrome
+                        }
                         WButton {
+                            objectName: "openExtraDirectory"
                             text: "打开目录"
                             onClicked: backend.revealPath(modelData)
                         }
                         WButton {
+                            objectName: "removeExtraDirectory"
                             text: "移除"
-                            onClicked: {
-                                var list = root.extraDirs.slice();
-                                list.splice(index, 1);
-                                root.extraDirs = list;
-                            }
+                            onClicked: root.requestRemove(modelData)
                         }
                     }
                 }
@@ -271,7 +337,11 @@ ScrollView {
     FolderDialog {
         id: choose
         title: "选择报告存储目录"
-        onAccepted: root.selectedDirectory = backend.fromFileUrl(selectedFolder)
+        onAccepted: {
+            var path = backend.fromFileUrl(selectedFolder);
+            root.selectedDirectory = path;
+            root.rememberCount(path);
+        }
     }
     FolderDialog {
         id: chooseExtra
@@ -280,9 +350,33 @@ ScrollView {
             var path = backend.fromFileUrl(selectedFolder).replace(/\/+$/, "");
             var primary = (root.selectedDirectory || backend.defaultSessionsDir).replace(/\/+$/, "");
             var list = root.extraDirs.slice();
-            if (path.length > 0 && path !== primary && list.indexOf(path) < 0)
+            if (path.length > 0 && path !== primary && list.indexOf(path) < 0) {
                 list.push(path);
+                root.rememberCount(path);
+            }
             root.extraDirs = list;
+        }
+    }
+    WDialog {
+        id: removeDirDialog
+        objectName: "removeReportDirectoryDialog"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: 460
+        modal: true
+        title: "移除报告目录"
+        acceptText: "移除"
+        acceptTone: "danger"
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        onAccepted: {
+            root.removeExtra(root.pendingRemove);
+            root.pendingRemove = "";
+        }
+        WText {
+            width: parent.width
+            wrapMode: Text.Wrap
+            elide: Text.ElideNone
+            text: "该目录包含 " + root.countFor(root.pendingRemove) + " 份报告。移除后仅从报告库中取消汇总，目录中的报告文件不会被删除。"
         }
     }
     FileDialog {

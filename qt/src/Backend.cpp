@@ -665,15 +665,25 @@ void Backend::requestAppDebugMode(const QString &bundle) {
 
 void Backend::refreshRecords() {
   const auto roots = reportRoots();
-  run([roots] { return ReportStore::listAll(roots); },
+  run([roots] {
+        QJsonObject counts;
+        const auto records = ReportStore::listAll(roots, &counts);
+        return QJsonObject{{"records", records}, {"counts", counts}};
+      },
       [this](const QJsonValue &value, const QString &problem) {
         if (!problem.isEmpty()) {
           emit error(problem);
           return;
         }
-        mRecords = value.toArray();
+        const auto result = value.toObject();
+        mRecords = result["records"].toArray();
+        mReportCounts = result["counts"].toObject();
         emit recordsChanged();
       });
+}
+
+int Backend::reportCount(const QString &directory) const {
+  return ReportStore::list(directory).size();
 }
 
 void Backend::saveSettings() {

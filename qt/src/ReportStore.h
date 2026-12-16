@@ -12,9 +12,9 @@ void writeText(const QString &file, const QByteArray &text,
 QJsonObject load(const QString &directory);
 QJsonArray list(const QString &root);
 // Aggregate reports from several library roots (deduplicated by canonical
-// directory, sorted by startedAt descending). Used by the report library and
-// woody-cli reports when multiple report directories are configured.
-QJsonArray listAll(const QStringList &roots);
+// directory, sorted by startedAt descending). When `counts` is provided it is
+// filled with the per-root report count keyed by absolute directory.
+QJsonArray listAll(const QStringList &roots, QJsonObject *counts = nullptr);
 QString rawFileName(const QString &bundle, qint64 timestamp);
 void rename(const QString &directory, const QString &name);
 void remove(const QString &directory, const QString &lockedDirectory);

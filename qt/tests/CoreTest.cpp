@@ -96,11 +96,16 @@ private slots:
                              {{"id", "b"}, {"startedAt", 2000}});
     // Same root listed twice must appear once; records sort by startedAt
     // descending and recordings gain the normalized "trend" type.
-    const auto all = ReportStore::listAll({rootA, rootB, rootA});
+    QJsonObject counts;
+    const auto all = ReportStore::listAll({rootA, rootB, rootA}, &counts);
     QCOMPARE(all.size(), 2);
     QCOMPARE(all.first().toObject()["id"].toString(), QString("b"));
     QCOMPARE(all.last().toObject()["type"].toString(), QString("snapshot"));
     QCOMPARE(all.first().toObject()["type"].toString(), QString("trend"));
+    QCOMPARE(counts.size(), 2);
+    QCOMPARE(counts.value(QDir(rootA).absolutePath()).toInt(), 1);
+    QCOMPARE(counts.value(QDir(rootB).absolutePath()).toInt(), 1);
+    QCOMPARE(counts.value(QDir(root.path() + "/missing").absolutePath()).toInt(), 0);
   }
   void totalCanExcludeSwapPss() {
     Report report;
