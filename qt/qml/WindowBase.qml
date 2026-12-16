@@ -368,10 +368,12 @@ ApplicationWindow {
                     font.pixelSize: 12
                     text: {
                         var lines = ["which woody-cli"];
-                        if (Qt.platform.os === "osx")
+                        if (Qt.platform.os === "osx") {
+                            lines.push("export PATH=\"$HOME/.local/bin:$PATH\"");
                             lines.push("mdfind \"kMDItemCFBundleIdentifier == 'com.woody.harmony'\"");
-                        else if (Qt.platform.os === "windows")
+                        } else if (Qt.platform.os === "windows") {
                             lines.push("where woody-cli");
+                        }
                         lines.push("woody-cli schema");
                         return lines.join("\n");
                     }

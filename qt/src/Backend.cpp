@@ -14,6 +14,7 @@
 #include <QEvent>
 #include <QGuiApplication>
 #include <QJsonDocument>
+#include <QProcess>
 #include <QStandardPaths>
 #include <QUrl>
 #include <QUuid>
@@ -725,6 +726,28 @@ QString Backend::removeCliLink() {
     return QStringLiteral("移除命令行链接失败：%1").arg(cliLinkPath());
   emit cliLinkChanged();
   return {};
+}
+
+bool Backend::cliLinkOnPath() const {
+#ifdef Q_OS_WIN
+  // The installer registers the program directory in the user PATH.
+  return true;
+#else
+  // GUI processes do not inherit the user's shell PATH; query the login
+  // shell the same way hdc detection does.
+  QProcess shell;
+  shell.start(qEnvironmentVariable("SHELL", "/bin/zsh"),
+              {"-lc", "printf %s \"$PATH\""});
+  if (!shell.waitForFinished(5000))
+    return false;
+  const auto path = QString::fromUtf8(shell.readAllStandardOutput());
+  const auto linkDirectory = QDir(cliLinkPath()).absolutePath();
+  for (const auto &entry : path.split(':')) {
+    if (!entry.isEmpty() && QDir(entry).absolutePath() == linkDirectory)
+      return true;
+  }
+  return false;
+#endif
 }
 
 void Backend::saveSettings() {

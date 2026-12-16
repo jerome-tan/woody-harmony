@@ -98,6 +98,9 @@ public:
   // Returns an error message, or empty on success.
   Q_INVOKABLE QString installCliLink();
   Q_INVOKABLE QString removeCliLink();
+  // Whether the CLI link directory is already on the login shell's PATH
+  // (always true on Windows, where the installer registers PATH).
+  Q_INVOKABLE bool cliLinkOnPath() const;
   Q_INVOKABLE void saveHdcPath(const QString &value);
   Q_INVOKABLE void saveSessionsDir(const QString &value);
   // Replace the additional report-library directories with the given list.

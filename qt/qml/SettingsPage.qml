@@ -11,10 +11,13 @@ ScrollView {
     property var extraDirs: []
     property var stagedCounts: ({})
     property string pendingRemove: ""
+    property bool linkOnPath: false
     property bool automatic: backend.hdcPath.length === 0
     property bool automaticUpdates: updater.automatic
     property bool pathValid: automatic || backend.toolPathExists(hdc.text)
     readonly property bool compact: width < 660
+    // Reserve space for the vertical scrollbar so it never covers item borders.
+    rightPadding: 12
     function directoryKey(path) {
         return String(path || "").replace(/\/+$/, "");
     }
@@ -62,6 +65,7 @@ ScrollView {
                 counts[key] = backend.reportCount(path);
         });
         root.stagedCounts = counts;
+        root.linkOnPath = Qt.platform.os === "windows" || backend.cliLinkOnPath();
     }
     clip: true
     ColumnLayout {
@@ -181,9 +185,11 @@ ScrollView {
             }
         }
         WCard {
+            objectName: "cliCard"
             Layout.fillWidth: true
             Layout.maximumWidth: 840
-            implicitHeight: root.compact ? 196 : 172
+            property bool linkHintVisible: Qt.platform.os !== "windows" && backend.cliLinkExists && !root.linkOnPath
+            implicitHeight: (root.compact ? 180 : 150) + (linkHintVisible ? 40 : 0)
             title: "命令行 (Agent)"
             headerColor: T.sectionHeader
             ColumnLayout {
@@ -194,7 +200,7 @@ ScrollView {
                     wrapMode: Text.Wrap
                     text: Qt.platform.os === "windows"
                         ? "Woody 随包提供 woody-cli 命令行接口，Agent 可直接调用。安装版已自动把程序目录加入 PATH；免安装版可手动添加。"
-                        : "Woody 随包提供 woody-cli 命令行接口，Agent 可直接调用。创建下方链接后，Agent 通过 PATH 即可找到 woody-cli。"
+                        : "Woody 随包提供 woody-cli 命令行接口，Agent 可直接调用。"
                 }
                 RowLayout {
                     Layout.fillWidth: true
@@ -206,6 +212,7 @@ ScrollView {
                     }
                     WField {
                         id: cliLinkField
+                        objectName: "cliLinkField"
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         readOnly: true
@@ -217,21 +224,37 @@ ScrollView {
                         color: backend.cliLinkExists ? T.accent : T.muted
                         font.pixelSize: 12
                     }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.alignment: Qt.AlignRight
-                    spacing: 12
-                    Item {
-                        Layout.fillWidth: true
-                    }
                     WButton {
                         objectName: "toggleCliLink"
                         visible: Qt.platform.os !== "windows"
                         text: backend.cliLinkExists ? "移除链接" : "创建链接"
                         onClicked: {
                             var error = backend.cliLinkExists ? backend.removeCliLink() : backend.installCliLink();
+                            root.linkOnPath = Qt.platform.os === "windows" || backend.cliLinkOnPath();
                             root.Window.window.notify(error.length ? error : (backend.cliLinkExists ? "命令行链接已创建" : "命令行链接已移除"));
+                        }
+                    }
+                }
+                RowLayout {
+                    objectName: "cliHintRow"
+                    Layout.fillWidth: true
+                    visible: Qt.platform.os !== "windows" && backend.cliLinkExists && !root.linkOnPath
+                    spacing: 12
+                    WText {
+                        objectName: "cliLinkPathHint"
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: "提示：~/.local/bin 不在 PATH 中，Agent 可能找不到 woody-cli。可执行 export PATH=\"$HOME/.local/bin:$PATH\"。"
+                        color: T.muted
+                        font.pixelSize: 12
+                    }
+                    WButton {
+                        objectName: "copyCliLinkExport"
+                        text: "复制命令"
+                        small: true
+                        onClicked: {
+                            backend.copyText("export PATH=\"$HOME/.local/bin:$PATH\"");
+                            root.Window.window.notify("命令已复制");
                         }
                     }
                 }
