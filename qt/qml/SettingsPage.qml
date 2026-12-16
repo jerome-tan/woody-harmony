@@ -183,6 +183,63 @@ ScrollView {
         WCard {
             Layout.fillWidth: true
             Layout.maximumWidth: 840
+            implicitHeight: root.compact ? 196 : 172
+            title: "命令行 (Agent)"
+            headerColor: T.sectionHeader
+            ColumnLayout {
+                anchors.fill: parent
+                spacing: 12
+                WText {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: Qt.platform.os === "windows"
+                        ? "Woody 随包提供 woody-cli 命令行接口，Agent 可直接调用。安装版已自动把程序目录加入 PATH；免安装版可手动添加。"
+                        : "Woody 随包提供 woody-cli 命令行接口，Agent 可直接调用。创建下方链接后，Agent 通过 PATH 即可找到 woody-cli。"
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 12
+                    WText {
+                        text: "命令行链接"
+                        color: T.muted
+                        Layout.preferredWidth: 72
+                    }
+                    WField {
+                        id: cliLinkField
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        readOnly: true
+                        text: Qt.platform.os === "windows" ? backend.cliBinaryPath() : backend.cliLinkPath
+                    }
+                    WText {
+                        objectName: "cliLinkState"
+                        text: backend.cliLinkExists ? "已创建" : "未创建"
+                        color: backend.cliLinkExists ? T.accent : T.muted
+                        font.pixelSize: 12
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignRight
+                    spacing: 12
+                    Item {
+                        Layout.fillWidth: true
+                    }
+                    WButton {
+                        objectName: "toggleCliLink"
+                        visible: Qt.platform.os !== "windows"
+                        text: backend.cliLinkExists ? "移除链接" : "创建链接"
+                        onClicked: {
+                            var error = backend.cliLinkExists ? backend.removeCliLink() : backend.installCliLink();
+                            root.Window.window.notify(error.length ? error : (backend.cliLinkExists ? "命令行链接已创建" : "命令行链接已移除"));
+                        }
+                    }
+                }
+            }
+        }
+        WCard {
+            Layout.fillWidth: true
+            Layout.maximumWidth: 840
             implicitHeight: root.compact ? 266 : 222
             title: "设备工具"
             headerColor: T.sectionHeader

@@ -36,6 +36,9 @@ class Backend : public QObject {
   // Report count per configured library directory (absolute path -> int),
   // refreshed together with records.
   Q_PROPERTY(QVariantMap reportCounts READ reportCounts NOTIFY recordsChanged)
+  // Agent-facing CLI link (~/.local/bin/woody-cli -> bundled woody-cli).
+  Q_PROPERTY(QString cliLinkPath READ cliLinkPath CONSTANT)
+  Q_PROPERTY(bool cliLinkExists READ cliLinkExists NOTIFY cliLinkChanged)
   Q_PROPERTY(QString profile READ profile CONSTANT)
   Q_PROPERTY(bool totalIncludesSwap READ totalIncludesSwap NOTIFY totalIncludesSwapChanged)
 public:
@@ -61,6 +64,8 @@ public:
   Report *live() const { return mLive; }
   QVariantList records() const { return mRecords.toVariantList(); }
   QVariantMap reportCounts() const { return mReportCounts.toVariantMap(); }
+  QString cliLinkPath() const;
+  bool cliLinkExists() const;
 
   Q_INVOKABLE void initialize();
   Q_INVOKABLE bool toolPathExists(const QString &path) const;
@@ -87,6 +92,12 @@ public:
   // Synchronous count of reports directly inside one library directory.
   // Used by settings when a directory is added before it is saved.
   Q_INVOKABLE int reportCount(const QString &directory) const;
+  // Path of the bundled woody-cli binary next to the running application.
+  Q_INVOKABLE QString cliBinaryPath() const;
+  // Create/remove ~/.local/bin/woody-cli pointing at the bundled binary.
+  // Returns an error message, or empty on success.
+  Q_INVOKABLE QString installCliLink();
+  Q_INVOKABLE QString removeCliLink();
   Q_INVOKABLE void saveHdcPath(const QString &value);
   Q_INVOKABLE void saveSessionsDir(const QString &value);
   // Replace the additional report-library directories with the given list.
@@ -138,6 +149,7 @@ signals:
   void samplingFinished(bool persist, const QString &directory,
                         bool autoStopped);
   void snapshotFinished(const QString &directory, const QString &warning);
+  void cliLinkChanged();
   void quitReady();
   void quitRequested();
 

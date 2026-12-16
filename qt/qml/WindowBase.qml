@@ -86,6 +86,10 @@ ApplicationWindow {
                 onTriggered: { updateDialog.open(); updater.check(); }
             }
             Action {
+                text: "命令行 (Agent)…"
+                onTriggered: cliDialog.open()
+            }
+            Action {
                 text: "关于 Woody"
                 onTriggered: about.open()
             }
@@ -155,6 +159,10 @@ ApplicationWindow {
                     Action {
                         text: "检查更新…"
                         onTriggered: { updateDialog.open(); updater.check(); }
+                    }
+                    Action {
+                        text: "命令行 (Agent)…"
+                        onTriggered: cliDialog.open()
                     }
                     Action {
                         text: "关于 Woody"
@@ -295,6 +303,79 @@ ApplicationWindow {
                 elide: Text.ElideNone
                 lineHeight: 1.6
                 font.pixelSize: 13
+            }
+        }
+    }
+    WDialog {
+        id: cliDialog
+        objectName: "cliDialog"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: 560
+        modal: true
+        title: "命令行 (Agent 调用)"
+        standardButtons: Dialog.Close
+        Column {
+            width: parent.width
+            spacing: 14
+            WText {
+                width: parent.width
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+                text: "Woody 随应用包提供 woody-cli 命令行接口，Agent 可直接调用完成设备/应用发现、内存快照、内存录制与报告对比。采集的报告与 GUI 完全互通。"
+            }
+            RowLayout {
+                width: parent.width
+                spacing: 12
+                WText {
+                    text: "CLI 路径"
+                    color: T.muted
+                    Layout.preferredWidth: 64
+                }
+                WField {
+                    id: cliBinaryField
+                    objectName: "cliBinaryField"
+                    Layout.fillWidth: true
+                    readOnly: true
+                    text: backend.cliBinaryPath()
+                }
+            }
+            WText {
+                width: parent.width
+                wrapMode: Text.Wrap
+                text: Qt.platform.os === "windows"
+                    ? "Windows 安装版已自动将程序目录加入 PATH；免安装版可手动把程序目录加入 PATH。"
+                    : "macOS 可在「设置 → 命令行 (Agent)」创建 ~/.local/bin/woody-cli 链接，应用更新后链接仍然有效。"
+                color: T.muted
+                font.pixelSize: 12
+            }
+            WText {
+                width: parent.width
+                text: "Agent 发现命令："
+                color: T.muted
+                font.pixelSize: 12
+            }
+            Rectangle {
+                width: parent.width
+                implicitHeight: commandsText.implicitHeight + 12
+                color: T.chrome
+                radius: 4
+                WText {
+                    id: commandsText
+                    anchors.fill: parent
+                    anchors.margins: 6
+                    font.family: "monospace"
+                    font.pixelSize: 12
+                    text: {
+                        var lines = ["which woody-cli"];
+                        if (Qt.platform.os === "osx")
+                            lines.push("mdfind \"kMDItemCFBundleIdentifier == 'com.woody.harmony'\"");
+                        else if (Qt.platform.os === "windows")
+                            lines.push("where woody-cli");
+                        lines.push("woody-cli schema");
+                        return lines.join("\n");
+                    }
+                }
             }
         }
     }

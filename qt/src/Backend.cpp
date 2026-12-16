@@ -686,6 +686,47 @@ int Backend::reportCount(const QString &directory) const {
   return ReportStore::list(directory).size();
 }
 
+QString Backend::cliBinaryPath() const {
+#ifdef Q_OS_WIN
+  return QCoreApplication::applicationDirPath() + "/woody-cli.exe";
+#else
+  return QCoreApplication::applicationDirPath() + "/woody-cli";
+#endif
+}
+
+QString Backend::cliLinkPath() const {
+  return QDir::homePath() + "/.local/bin/woody-cli";
+}
+
+bool Backend::cliLinkExists() const {
+  const auto info = QFileInfo(cliLinkPath());
+  return info.isSymLink() || info.isFile();
+}
+
+QString Backend::installCliLink() {
+  const auto binary = cliBinaryPath();
+  if (!QFileInfo::exists(binary))
+    return QStringLiteral("未找到 woody-cli，无法创建命令行链接");
+  const auto link = cliLinkPath();
+  const QDir directory(QFileInfo(link).absolutePath());
+  if (!directory.exists() && !directory.mkpath("."))
+    return QStringLiteral("无法创建目录：%1").arg(directory.absolutePath());
+  QFile::remove(link);
+  if (!QFile::link(binary, link))
+    return QStringLiteral("创建命令行链接失败：%1").arg(link);
+  emit cliLinkChanged();
+  return {};
+}
+
+QString Backend::removeCliLink() {
+  if (!QFileInfo::exists(cliLinkPath()))
+    return {};
+  if (!QFile::remove(cliLinkPath()))
+    return QStringLiteral("移除命令行链接失败：%1").arg(cliLinkPath());
+  emit cliLinkChanged();
+  return {};
+}
+
 void Backend::saveSettings() {
   try {
     ReportStore::writeObject(mProfile + "/settings.json", mSettings);

@@ -114,6 +114,8 @@ OutFile "{nsis_quote(setup)}"
 InstallDir "$LOCALAPPDATA\\Programs\\WoodyQt"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
+!define HWND_BROADCAST 0xffff
+!define WM_WININICHANGE 0x001A
 !define MUI_ICON "{nsis_quote(ROOT/'qt/resources/icon.ico')}"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "{nsis_quote(ROOT/'LICENSE')}"
@@ -124,6 +126,24 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "SimpChinese"
 !insertmacro MUI_LANGUAGE "English"
+; Sets $R2 to the offset of $R1 inside $R0, or -1 when absent.
+Function FindInString
+  StrLen $R2 $R0
+  StrLen $R3 $R1
+  StrCpy $R4 0
+  StrCmp $R3 0 findFound
+findLoop:
+  IntCmp $R4 $R2 findMissing
+  StrCpy $R5 $R0 $R3 $R4
+  StrCmp $R5 $R1 findFound
+  IntOp $R4 $R4 + 1
+  Goto findLoop
+findFound:
+  StrCpy $R2 $R4
+  Return
+findMissing:
+  StrCpy $R2 -1
+FunctionEnd
 Section "Woody"
   SetOutPath "$INSTDIR"
   File /r "{nsis_quote(folder)}\\*"
@@ -133,6 +153,21 @@ Section "Woody"
   WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\WoodyQt" "DisplayName" "Woody (Qt)"
   WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\WoodyQt" "DisplayVersion" "{VERSION}"
   WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\WoodyQt" "UninstallString" '$"$INSTDIR\\Uninstall.exe$"'
+  ; Make the bundled woody-cli discoverable by agents through PATH.
+  ReadRegStr $0 HKCU "Environment" "Path"
+  StrCpy $R0 "$0"
+  StrCpy $R1 "$INSTDIR"
+  Call FindInString
+  StrCmp $R2 -1 0 pathReady
+  StrCmp $0 "" 0 appendPath
+  StrCpy $0 "$INSTDIR"
+  Goto writePath
+appendPath:
+  StrCpy $0 "$0;$INSTDIR"
+writePath:
+  WriteRegExpandStr HKCU "Environment" "Path" "$0"
+  SendMessage ${{HWND_BROADCAST}} ${{WM_WININICHANGE}} 0 "STR:Environment" /TIMEOUT=5000
+pathReady:
 SectionEnd
 Section "Uninstall"
 {deletes}
@@ -142,6 +177,31 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\\Woody (Qt)\\Woody.lnk"
   RMDir "$SMPROGRAMS\\Woody (Qt)"
   DeleteRegKey HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\WoodyQt"
+  ; Remove the install directory from the user PATH again.
+  ReadRegStr $0 HKCU "Environment" "Path"
+  StrCmp $0 "" pathRemoved
+  StrCpy $R0 "$0"
+  StrCpy $R1 ";$INSTDIR"
+  Call FindInString
+  StrCmp $R2 -1 removePlain
+  StrLen $R3 "$INSTDIR"
+  IntOp $R3 $R3 + 1
+  Goto cutPath
+removePlain:
+  StrCpy $R0 "$0"
+  StrCpy $R1 "$INSTDIR"
+  Call FindInString
+  StrCmp $R2 -1 pathRemoved
+  StrLen $R3 "$INSTDIR"
+cutPath:
+  StrCpy $R4 "$0" $R2
+  IntOp $R5 $R2 + $R3
+  StrLen $R6 "$0"
+  IntOp $R6 $R6 - $R5
+  StrCpy $R7 "$0" $R6 $R5
+  WriteRegExpandStr HKCU "Environment" "Path" "$R4$R7"
+  SendMessage ${{HWND_BROADCAST}} ${{WM_WININICHANGE}} 0 "STR:Environment" /TIMEOUT=5000
+pathRemoved:
 SectionEnd
 ''',encoding='utf-8-sig')
         makensis=shutil.which('makensis') or str(Path(os.environ.get('ProgramFiles(x86)',r'C:\Program Files (x86)'))/'NSIS/makensis.exe')

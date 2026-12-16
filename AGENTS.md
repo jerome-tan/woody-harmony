@@ -19,6 +19,19 @@ Agent 可以直接用命令行程序 **`woody-cli`** 完成这些采集与报告
 
 源码构建后在 `dist/qt-build.noindex/qt/woody-cli`。
 
+### 在已安装应用的机器上发现 CLI
+
+用户装好应用后，Agent 按以下顺序即可发现 CLI，无需用户解释：
+
+1. 查 PATH：`which woody-cli`（macOS 或 Windows）；Windows 安装版已自动把程序目录
+   加入 PATH，可直接 `where woody-cli`。
+2. macOS 未在 PATH 时：按应用标识找安装位置再取 CLI——
+   `mdfind "kMDItemCFBundleIdentifier == 'com.woody.harmony'"` →
+   `Woody.app/Contents/MacOS/woody-cli`。应用内的「Help → 命令行 (Agent)」会显示
+   本机 CLI 路径与发现命令；「设置 → 命令行 (Agent)」可一键创建
+   `~/.local/bin/woody-cli` 链接（应用更新后仍有效）。
+3. 拿到二进制后先跑 `woody-cli schema` / `woody-cli --help` 自省命令与输出契约。
+
 ## 何时使用
 
 - 查设备 / 已安装应用 / 设备信息 → `devices`、`apps`、`device-info`

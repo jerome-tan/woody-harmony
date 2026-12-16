@@ -128,7 +128,7 @@ macOS 打开 DMG 后，将左侧 Woody 拖到右侧 Applications 文件夹，复
 
 `woody-cli` 是随应用包分发的命令行接口，Agent 可直接调用完成设备/应用发现、内存快照、内存录制与报告查询对比，无需操作 GUI。采集的报告与 GUI 完全互通（默认保存在 `~/.woody/reports`，可直接在「报告库」查看）。
 
-打包后路径：macOS 为 `Woody.app/Contents/MacOS/woody-cli`，Windows 为程序目录内 `woody-cli.exe`。推荐一次性接入 PATH（macOS）：`ln -s /Applications/Woody.app/Contents/MacOS/woody-cli /usr/local/bin/woody-cli`。
+打包后路径：macOS 为 `Woody.app/Contents/MacOS/woody-cli`，Windows 为程序目录内 `woody-cli.exe`。Windows 安装版会自动把程序目录加入用户 PATH，装完即可 `where woody-cli`；macOS 可在「设置 → 命令行 (Agent)」一键创建 `~/.local/bin/woody-cli` 链接，或手动 `ln -s /Applications/Woody.app/Contents/MacOS/woody-cli /usr/local/bin/woody-cli`。应用内「Help → 命令行 (Agent)」会显示本机 CLI 路径、发现命令与 PATH 接入说明。
 
 ```bash
 woody-cli devices                          # 列出设备

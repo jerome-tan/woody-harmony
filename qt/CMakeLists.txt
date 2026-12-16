@@ -144,6 +144,13 @@ if(WIN32)
     set_target_properties(woody_cli PROPERTIES WIN32_EXECUTABLE FALSE)
     target_compile_options(woody_cli PRIVATE /utf-8)
 endif()
+if(APPLE)
+    # Keep the development bundle layout identical to the packaged app so the
+    # CLI link/Help dialog can find the bundled binary without repackaging.
+    add_dependencies(Woody woody_cli)
+    add_custom_command(TARGET Woody POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy
+        "$<TARGET_FILE:woody_cli>" "$<TARGET_BUNDLE_DIR:Woody>/Contents/MacOS/woody-cli")
+endif()
 
 if(WIN32)
     install(TARGETS woody_updater RUNTIME DESTINATION .)
