@@ -114,8 +114,12 @@ OutFile "{nsis_quote(setup)}"
 InstallDir "$LOCALAPPDATA\\Programs\\WoodyQt"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
+!ifndef HWND_BROADCAST
 !define HWND_BROADCAST 0xffff
+!endif
+!ifndef WM_WININICHANGE
 !define WM_WININICHANGE 0x001A
+!endif
 !define MUI_ICON "{nsis_quote(ROOT/'qt/resources/icon.ico')}"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "{nsis_quote(ROOT/'LICENSE')}"
@@ -158,16 +162,19 @@ Section "Woody"
   StrCpy $R0 "$0"
   StrCpy $R1 "$INSTDIR"
   Call FindInString
-  StrCmp $R2 -1 0 pathReady
-  StrCmp $0 "" 0 appendPath
+  StrCmp $R2 -1 addToPath pathReady
+addToPath:
+  StrCmp $0 "" setEmptyPath appendToPath
+setEmptyPath:
   StrCpy $0 "$INSTDIR"
   Goto writePath
-appendPath:
+appendToPath:
   StrCpy $0 "$0;$INSTDIR"
 writePath:
   WriteRegExpandStr HKCU "Environment" "Path" "$0"
   SendMessage ${{HWND_BROADCAST}} ${{WM_WININICHANGE}} 0 "STR:Environment" /TIMEOUT=5000
 pathReady:
+  Nop
 SectionEnd
 Section "Uninstall"
 {deletes}
@@ -183,15 +190,17 @@ Section "Uninstall"
   StrCpy $R0 "$0"
   StrCpy $R1 ";$INSTDIR"
   Call FindInString
-  StrCmp $R2 -1 removePlain
+  StrCmp $R2 -1 cutPlain cutSemi
+cutSemi:
   StrLen $R3 "$INSTDIR"
   IntOp $R3 $R3 + 1
   Goto cutPath
-removePlain:
+cutPlain:
   StrCpy $R0 "$0"
   StrCpy $R1 "$INSTDIR"
   Call FindInString
-  StrCmp $R2 -1 pathRemoved
+  StrCmp $R2 -1 pathRemoved cutPlainFound
+cutPlainFound:
   StrLen $R3 "$INSTDIR"
 cutPath:
   StrCpy $R4 "$0" $R2
@@ -202,6 +211,7 @@ cutPath:
   WriteRegExpandStr HKCU "Environment" "Path" "$R4$R7"
   SendMessage ${{HWND_BROADCAST}} ${{WM_WININICHANGE}} 0 "STR:Environment" /TIMEOUT=5000
 pathRemoved:
+  Nop
 SectionEnd
 ''',encoding='utf-8-sig')
         makensis=shutil.which('makensis') or str(Path(os.environ.get('ProgramFiles(x86)',r'C:\Program Files (x86)'))/'NSIS/makensis.exe')
