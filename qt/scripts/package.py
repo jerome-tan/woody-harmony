@@ -148,6 +148,24 @@ findFound:
 findMissing:
   StrCpy $R2 -1
 FunctionEnd
+; The uninstaller may only call functions prefixed with un.
+Function un.FindInString
+  StrLen $R2 $R0
+  StrLen $R3 $R1
+  StrCpy $R4 0
+  StrCmp $R3 0 unFindFound
+unFindLoop:
+  IntCmp $R4 $R2 unFindMissing
+  StrCpy $R5 $R0 $R3 $R4
+  StrCmp $R5 $R1 unFindFound
+  IntOp $R4 $R4 + 1
+  Goto unFindLoop
+unFindFound:
+  StrCpy $R2 $R4
+  Return
+unFindMissing:
+  StrCpy $R2 -1
+FunctionEnd
 Section "Woody"
   SetOutPath "$INSTDIR"
   File /r "{nsis_quote(folder)}\\*"
@@ -189,7 +207,7 @@ Section "Uninstall"
   StrCmp $0 "" pathRemoved
   StrCpy $R0 "$0"
   StrCpy $R1 ";$INSTDIR"
-  Call FindInString
+  Call un.FindInString
   StrCmp $R2 -1 cutPlain cutSemi
 cutSemi:
   StrLen $R3 "$INSTDIR"
@@ -198,7 +216,7 @@ cutSemi:
 cutPlain:
   StrCpy $R0 "$0"
   StrCpy $R1 "$INSTDIR"
-  Call FindInString
+  Call un.FindInString
   StrCmp $R2 -1 pathRemoved cutPlainFound
 cutPlainFound:
   StrLen $R3 "$INSTDIR"
